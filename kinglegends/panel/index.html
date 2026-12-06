@@ -84,10 +84,12 @@ button.danger { color: var(--bad); }
   </div>
   <div class="bar-row">
     <select id="channel" title="Hangi oyuncular">
-      <option value="real">TestFlight + App Store</option>
+      <option value="real">Oyuncular (geliştirici hariç)</option>
       <option value="all">Hepsi (geliştirici dahil)</option>
       <option value="testflight">Yalnız TestFlight</option>
       <option value="appstore">Yalnız App Store</option>
+      <option value="play">Yalnız Google Play</option>
+      <option value="android">Yalnız Android test</option>
       <option value="dev">Yalnız geliştirici</option>
     </select>
     <select id="range" title="Kurulum tarihi">
@@ -215,11 +217,15 @@ function norm(id, d) {
     era: n("era"), eraAt: ts(d.eraAt), eraFrom: d.eraFrom || "" };
 }
 
+const REAL_CHANNELS = ["testflight", "appstore", "play", "android"];
+const LANGS = { tr: "Türkçe", en: "İngilizce", es: "İspanyolca", pt: "Portekizce", fr: "Fransızca", de: "Almanca", id: "Endonezce" };
+
 function filtered() {
   const ch = $("channel").value, range = Number($("range").value), now = Date.now(), afterEra = $("era").value === "new";
   return all.filter((p) => {
     if (p.channel === "bots") return false;   // Bot Paneli kartları (bots.html), oyuncu değil
-    if (ch === "real" && !(p.channel === "testflight" || p.channel === "appstore")) return false;
+    // Gerçek oyuncu kanalları: TestFlight, App Store, Google Play ("play") ve Android test paketi ("android"; TelemetryNative.Channel)
+    if (ch === "real" && !REAL_CHANNELS.includes(p.channel)) return false;
     if (ch !== "all" && ch !== "real" && p.channel !== ch) return false;
     if (afterEra && p.era < 1) return false;   // henüz zaman makinesini görmemiş (eski sürüm ya da güncellemedi)
     if (range > 0 && (afterEra ? eraView(p) : p).first < now - range * DAY) return false;
@@ -362,7 +368,7 @@ function render() {
   // Cihaz, sürüm, ülke
   charts.push(hbars("Cihazlar", "iPhone modeli.", count(ps, (p) => model(p.model)).slice(0, 10)));
   charts.push(hbars("iOS ve oyun sürümü", "", [...count(ps, (p) => p.os.replace(/^iOS /, "iOS ").split(" ").slice(0, 2).join(" ")).slice(0, 6), ...count(ps, (p) => "Oyun " + p.app).slice(0, 4)]));
-  charts.push(hbars("Ülke ve dil", "Cihazın bölge ayarı ve oyundaki dil.", [...count(ps, (p) => p.region || "?").slice(0, 8), ...count(ps, (p) => (p.lang === "tr" ? "Türkçe" : "İngilizce"))]));
+  charts.push(hbars("Ülke ve dil", "Cihazın bölge ayarı ve oyundaki dil.", [...count(ps, (p) => p.region || "?").slice(0, 8), ...count(ps, (p) => LANGS[p.lang] || p.lang || "?")]));
   // Anket
   const sv = ps.map((p) => survey(p.survey)).filter((s) => s.source);
   charts.push(hbars("Bizi nereden duydular", `İsteğe bağlı anket · ${sv.length} cevap`, count(sv, (s) => SRC[s.source] || s.source)));
@@ -397,7 +403,7 @@ async function drill(id) {
   const p = all.find((x) => x.id === id);
   if (!p) return;
   const sv = survey(p.survey);
-  let html = `<h2>${esc(p.sid || id)}</h2><div class="sub">${esc(model(p.model))} · ${esc(p.os)} · oyun ${esc(p.app)} · ${esc(p.region)} · ${p.lang === "tr" ? "Türkçe" : "İngilizce"} · ${esc(p.channel)}<br>
+  let html = `<h2>${esc(p.sid || id)}</h2><div class="sub">${esc(model(p.model))} · ${esc(p.os)} · oyun ${esc(p.app)} · ${esc(p.region)} · ${esc(LANGS[p.lang] || p.lang)} · ${esc(p.channel)}<br>
     ${p.runs} savaş: ${p.wins} zafer, ${p.extracts} çıkış, ${p.deaths} ölüm, ${p.quits} yarıda · altın ${p.gold.toLocaleString("tr-TR")} · elmas ${p.gems} · hanedan ${p.dynasty}<br>
     Son oturum uzunlukları (dk): ${p.recent.map((s) => Math.round(s / 60)).join(", ") || "–"} · Son ekran: ${esc(p.lastScreen)}${p.inRun ? " (savaşın ortasında)" : ""}
     ${sv.source ? `<br>Anket: ${esc(SRC[sv.source] || sv.source)} · türler: ${esc(sv.genres)} · en çok: ${esc(sv.fav)} · ${esc(sv.rating)} yıldız` : ""}</div>`;

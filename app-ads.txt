@@ -1,2 +1,2 @@
-# app-ads.txt for berkayhapcioglu.github.io (King Legends: Survivor)
+# app-ads.txt for berkayhapcioglu.github.io (King Legends)
 google.com, pub-8286809496293347, DIRECT, f08c47fec0942fa0

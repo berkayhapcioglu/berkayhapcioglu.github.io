@@ -11,19 +11,23 @@
 <header>
 <h1>King Legends Wiki</h1>
 <p>Oyuncu rehberi · tacını geri al</p>
-<a class="lang" href="en/">English</a>
+<div class="langs"><a class="lang on" href="./" data-l="tr" lang="tr">Türkçe</a><a class="lang" href="en/" data-l="en" lang="en">English</a><a class="lang" href="es/" data-l="es" lang="es">Español</a><a class="lang" href="pt/" data-l="pt" lang="pt-BR">Português</a><a class="lang" href="fr/" data-l="fr" lang="fr">Français</a><a class="lang" href="de/" data-l="de" lang="de">Deutsch</a><a class="lang" href="id/" data-l="id" lang="id">Bahasa Indonesia</a><a class="lang" href="ru/" data-l="ru" lang="ru">Русский</a><a class="lang" href="ja/" data-l="ja" lang="ja">日本語</a><a class="lang" href="it/" data-l="it" lang="it">Italiano</a></div>
 </header>
 <nav>
 <a href="#baslangic">Yeni başlayanlar</a>
 <a href="#acilis">Ne zaman açılır</a>
 <a href="#kahramanlar">Kahramanlar</a>
 <a href="#esyalar">Eşyalar</a>
+<a href="#petler">Petler</a>
 <a href="#koy">Köy ve ocaklar</a>
+<a href="#sehir">Şehir ve pazar</a>
 <a href="#savas">Savaş ve OTO</a>
 <a href="#bosslar">Bosslar</a>
 <a href="#klan">Klan</a>
 <a href="#etkinlik">Etkinlikler</a>
-<a href="#sonra">10-10'dan sonra</a>
+<a href="#kule">Sonsuz Kule</a>
+<a href="#sonra">Oyun sonu</a>
+<a href="#magaza">Mağaza</a>
 </nav>
 <main>
 
@@ -72,7 +76,7 @@
 <tr><td>1-7</td><td>Meydan Okuma, Efsunlar</td></tr>
 <tr><td>1-8</td><td>Gardırop</td></tr>
 <tr><td>1-9</td><td>Kaynaklar (odun, taş, kil)</td></tr>
-<tr><td>1-10</td><td>Kahramanlar, Klanlar, Alametler, Demir Sandık</td></tr>
+<tr><td>1-10</td><td>Kahramanlar, Klanlar, Alametler, Demir Sandık, Gölge Seferi</td></tr>
 <tr><td>2-1</td><td>Ahır, Şelale Vadisi, Nadir yaverler</td></tr>
 <tr><td>2-2</td><td>Etkinlikler, Klan Ocakları</td></tr>
 <tr><td>2-3</td><td>Şehir Temaları</td></tr>
@@ -82,12 +86,16 @@
 <tr><td>2-7</td><td>Pet Keşfi</td></tr>
 <tr><td>2-8</td><td>Şampiyon Salonu</td></tr>
 <tr><td>2-9</td><td>Canavar Albümü</td></tr>
-<tr><td>2-10</td><td>Klan Bossu, Toplu alım</td></tr>
+<tr><td>2-10</td><td>Klan Bossu, Toplu alım, Ateş eşyaları, Pet Zindanı</td></tr>
 <tr><td>3-1</td><td>Günün Seferi, Kadim Koru</td></tr>
 <tr><td>3-2</td><td>Elmas Madeni</td></tr>
 <tr><td>3-5</td><td>Günlük Ocaklar</td></tr>
 <tr><td>3-10</td><td>Taht Düellosu</td></tr>
-<tr><td>10-10</td><td>Hanedan, Sonsuz Sefer, Mitik Eşya</td></tr>
+<tr><td>4-5</td><td>Sonsuz Kule</td></tr>
+<tr><td>4-10</td><td>Buz eşyaları</td></tr>
+<tr><td>6-10</td><td>Fırtına eşyaları</td></tr>
+<tr><td>8-10</td><td>Kutsal eşyaları</td></tr>
+<tr><td>10-10</td><td>Hanedan, Derinlik Haritaları, Mitik Eşya, diyar 11-12</td></tr>
 </table>
 <p class="note">Şehirdeki "Sıradaki" düğmesi Yol Haritası'nı açar: ne zaman ne geleceğini oyunun içinden de görebilirsin.</p>
 </section>
@@ -123,10 +131,40 @@
 <li>Altınla verdiğin seviye eşyanın değil <b>yuvanın</b>dır. Eşya değişince seviye kaybolmaz.</li>
 <li>Birleştirilecek eşya varsa Karakterim sekmesinde nokta yanar.</li>
 </ul>
+<h3>30 eşya, 5 aile</h3>
+<p>Her yuvaya beş aileden birinin eşyası takılır: <b>Taht</b> (baştaki eşyalar), <b>Ateş</b> (2-10'dan sonra), <b>Buz</b> (4-10), <b>Fırtına</b> (6-10), <b>Kutsal</b> (8-10). Aile açılınca o aileden bir Nadir eşya hediye gelir. Her eşyanın kendi nadirliği ve kendi gücü var: Ateş tacı çevresine hasar verir, Kutsal kolye arada canını doldurur. Eşya değiştirmek bedava; "+", efsun ve taşlar yuvada kalır.</p>
+<p>Birleştirme yalnız aynı eşyadan olur: 3 Destansı Kor Tacı = 1 Efsanevi Kor Tacı. Aynı aileden 2, 4 ve 6 parça takınca aile bonusu gelir:</p>
+<table>
+<tr><th>Aile</th><th>2 parça</th><th>4 parça</th><th>6 parça</th></tr>
+<tr><td>Taht</td><td>Altın +%10</td><td>Tecrübe +%10</td><td>Hasar ve can +%8</td></tr>
+<tr><td>Ateş</td><td>Hasar +%4</td><td>Etki alanı +%8</td><td>Ölüm Patlaması +%8</td></tr>
+<tr><td>Buz</td><td>Alınan hasar -%3</td><td>Buz Dokunuşu +%8</td><td>Kutsal Kalkan her 12 sn</td></tr>
+<tr><td>Fırtına</td><td>Hareket +%5</td><td>Kritik +%4</td><td>Kıvılcım +%8</td></tr>
+<tr><td>Kutsal</td><td>Can +%5</td><td>Yenilenme +%0,2/sn</td><td>Her 12 sn can %3</td></tr>
+</table>
+<h3>Envanter</h3>
+<p>Karakterim'de her yuva tek satır: takılı eşya, "+" seviyesi, etkisi ve bir üst dereceye ne kaldığı ("Bir üst derece: Destansı · 2/3"). Hazırsa satırda Birleştir düğmesi çıkar. Birleştirince neyin birleştiği, neyin takıldığı ve Savaş Gücü'nün önce ve sonrası yazar. Eşyaya dokununca "Eşyalar nasıl çalışır?" sayfası da var.</p>
+<h3>+11'den +15'e: Cevher</h3>
+<p>+1'den +10'a altınla çıkar, her deneme tutar. +10'dan sonra <b>Cevher</b> de gerekir ve deneme tutmayabilir (şans %60'tan başlar, +15'te %15). Tutmazsa yalnız Cevher gider: altın, "+" ve eşya kaybolmaz; her tutmayış sonraki şansı %10 artırır. Cevher yalnız savaştan gelir (60 saniye savaş 1 Cevher, günde en çok 90) ve bir yuvan +10 olunca düşmeye başlar. Elmasla alınmaz.</p>
 <h3>Efsunlar (1-7'den sonra)</h3>
 <p>Nadir ve üstü her eşyaya bir özel güç gelir: kıvılcım, kalkan, kayan yıldız gibi. Eşyaya dokunup efsununu görebilirsin.</p>
 <h3>Silahlar ve silah taşları</h3>
 <p>Seferde seçtiğin kartlar silahlarını ve pasiflerini verir. <b>Silah taşları</b> eşyalara takılır ve tüm silahlarını güçlendirir: yakut hasar, safir bekleme süresi, zümrüt büyü gücü. Bir eşyaya her türden tek taş. Aynı üç taş birleşip bir üst dereceye çıkar. Taşlar boss bölümlerinden (x-5, x-10) ve Günlük Av'dan düşer.</p>
+</section>
+
+<section id="petler">
+<h2>Petler</h2>
+<p>Kralın yanında savaşan hayvan dostların: Sadık Köpek, Bilge Baykuş, Kurnaz Tilki ve Yavru Ejderha. İlk pet 1-2'den sonra gelir.</p>
+<ul>
+<li>Karakterim'deki Petler bölümünde altınla seviye alırlar (Sv.50'ye kadar). Büyüdükçe görünüşleri de değişir.</li>
+<li>Savaşa iki pet götürebilirsin: biri asıl, öteki Destek.</li>
+<li><b>Ahır</b> (2-1) yem üretir. Yemle petini eğitirsin: daha sert vurur, kalıcı güç verir.</li>
+<li><b>Roller:</b> köpek korur, baykuş boss avlar, tilki ganimet getirir, ejderha kalabalığı yakar. Savaşa göre pet seç.</li>
+<li><b>Evrim:</b> Pet Özü ile pete yıldız verirsin, her yıldız onu güçlendirir (★1 için Sv.10, ★5 için Sv.50). 3. yıldızda yeni bir beceri açılır.</li>
+<li><b>Pet Zindanı</b> (2-10'dan sonra): Bekçiye yalnız petlerin vuruşu işler. Sen kalabalığı tut, petlerini yaşat. Her kat başka bir pete yarar. Ödülü Pet Özü.</li>
+<li><b>Pet Keşfi</b> (2-7): boştaki petleri keşfe yolla, yem ve sürpriz ganimetle dönerler.</li>
+</ul>
+<img class="shot" src="img/shot_yoldas_tr.jpg" width="330" height="717" alt="Pet büyüdü" loading="lazy">
 </section>
 
 <section id="koy">
@@ -148,6 +186,20 @@
 <h3>Köyüm</h3>
 <p><img class="px" src="img/bld_farm.png" alt="">Çiftlik altın üretir, <img class="px" src="img/bld_vault.png" alt="">Ambar'da sandık birikir (en çok 8 saatlik). Binaları yükselttikçe kalıcı güç alırsın. Sonra gelenler: <img class="px" src="img/bld_stable.png" alt="">Ahır (petleri eğitir), Pet Keşfi, <img class="px" src="img/bld_mine.png" alt="">Elmas Madeni (her gün elmas, kat kat günde 10'dan 25'e), <img class="px" src="img/bld_wall.png" alt="">Sur (her seviye can verir, Kuşatma Gecesi'nde kapıyı tutar).</p>
 <p>Köyün doğusunda Şelale Vadisi (gölde balık tutabilirsin), batısında Kadim Koru var.</p>
+</section>
+
+<section id="sehir">
+<h2>Şehir, pazar ve defterler</h2>
+<ul>
+<li><b>Köyde yürümek:</b> bir yere dokun, kral oraya gider. Parmağını sonuna kadar itip tutarsan kral koşar. Bir kapıya yaklaşınca "Gir"e bas, bina açılır.</li>
+<li><b>Binaların içi:</b> Çiftlik, Ambar, Sur ve Ahır'ın içine girilir: içeride topla, uzmanlığı seç, binayı geliştir. Kahraman Evi'nin içinde Demirhane, Efsaneler Salonu'nun içinde Kütüphane var.</li>
+<li><b>Pazar Yeri:</b> oyuncuların tezgâhlarını gez, işine yarayan malı al. Kendi tezgâhında taş ve eşya sat, fiyatı sen yaz. Satılınca altını Posta'dan toplarsın.</li>
+<li><b>Posta:</b> pazarda sattığın malın altını ve aldığın mallar buraya mektupla gelir. Mektup gelince kalenin kapısına güvercin konar.</li>
+<li><b>Canlı Esnaf:</b> pazardaki esnafın malları her gece değişir, her gün bir fırsat var.</li>
+<li><b>Sipariş Tahtası:</b> pazar girişinde her gün 3 sipariş: kaynak, taş ve Çanta'dan eşya. Teslim et, altın ve taş al. Üçü bitince günün sandığı açılır.</li>
+<li><b>Arananlar:</b> pazarda olmayan malı İste: isteğin tahtada görünür. Elinde olan senin fiyatına satar, sen Al'a basarsın. Senden geride olana satarsan Usta payı alırsın.</li>
+<li><b>Defterler:</b> beş defter var: göl, canavar, boss, başarım ve etkinlik. Defter doldukça kral kalıcı Saldırı ve Can kazanır. Küçük işler de sayılır: yeni bir balık, bir başarım.</li>
+</ul>
 </section>
 
 <section id="savas">
@@ -184,11 +236,13 @@
 <h2>Klan</h2>
 <p>1-10'dan sonra bir klana katılabilir ya da kendininkini kurabilirsin. Klan seni güçlendirir; yalnız oynamak da serbest.</p>
 <ul>
-<li><b>Klan köyü:</b> üyeler birlikte bina kurar. Klan bonusu herkesin saldırı ve canına eklenir.</li>
+<li><b>Klan köyü:</b> klandaşların burada dolaşır, selam verir. Bir binaya dokun, kral kapısına koşar ve o sayfa açılır. Kuzeyde haftanın bossu, güneyde Sur'un kapısı. Üyeler birlikte bina kurar; klan bonusu herkesin saldırı ve canına eklenir.</li>
 <li><b>Bağış:</b> klan hazinesine altın ya da elmas bağışlarsın, klan büyür.</li>
 <li><b>Klan Ocakları:</b> bağışla büyür, herkes daha çok odun, taş, kil üretir.</li>
 <li><b>Klan Bossu (2-10'dan sonra):</b> haftanın dev bossu. Günde bir savaş, elle oynanır. Klanca birlikte indirilir.</li>
 <li><b>Klan Savaşı:</b> haftalık, klanının puanı için.</li>
+<li><b>Klan Nöbeti:</b> savunma, Dünya Bossu ya da düello yapan üye o gün nöbettedir. Nöbette 3, 5 ya da 8 üye olunca herkesin savunma ve boss puanı %10, %20 ya da %30 artar.</li>
+<li><b>Klan Atlası:</b> bitirdiğin her Derinlik Haritası klana kat kadar puan getirir. Haftalık toplamda 3 kademe var; puan veren herkes ödül alır. Geçen haftanın kademesi bu hafta Harita Odası olur: harita ganimeti artar.</li>
 </ul>
 <img class="shot" src="img/shot_klan-koyu_tr.jpg" width="330" height="717" alt="Klan köyü" loading="lazy">
 </section>
@@ -205,11 +259,14 @@
 <tr><td>Günün Seferi</td><td>Her gün herkese aynı harita ve kartlar. Tek deneme, günlük sıralama.</td></tr>
 <tr><td>Kuşatma Gecesi</td><td>Hafta sonu Zehrun şehrini kuşatır. Sur güçlüyse kapı dayanır, ödül büyür.</td></tr>
 <tr><td>Dünya Bossu</td><td>Bazı hafta sonları Kuşatma yerine herkesin birlikte vurduğu boss.</td></tr>
-<tr><td>Taht Düellosu</td><td>3-10'dan sonra. Öteki kralların gölgeleriyle 60 saniyelik düello, günde 3 hak, sıralamada yüksel.</td></tr>
+<tr><td>Taht Düellosu</td><td>3-10'dan sonra. Öteki kralların gölgeleriyle 60 saniyelik düello, günde 3 hak, sıralamada yüksel. Seni yenen kral o gün listenin başında bekler: günde bir rövanş, kazanırsan altın iki kat.</td></tr>
+<tr><td>Haftanın Meydanı</td><td>10-10'dan sonra. Her pazartesi beş hedef: düello, savunma, harita, boss ve güç. 3 hedefte sandık, 5 hedefte büyük sandık.</td></tr>
+<tr><td>Bedava Ödüller</td><td>Reklamla alınan bedava ödüller tek yerde. Bugün izlediğin her reklam Reklam Yolu'nda bir adım: 3, 6 ve 10'da ek ödül. Hiçbiri zorunlu değil.</td></tr>
 <tr><td>Sezon Fermanı</td><td>Seferlerle puan topla, her basamakta ödül al.</td></tr>
 <tr><td>Canavar Albümü</td><td>Yendiğin her canavar albüme girer. Sayfa dolunca elmas.</td></tr>
 <tr><td>Hikâyeler</td><td>Şehirdeki kişilerin hikâyeleri: Çoban Defne'nin kuzuları, Usta Kerem'in ocağı, Kâhin Nur'un yolu.</td></tr>
 </table>
+<p class="note">Giriş hakkı sınırlı modlarda ilk girişte bir kez <b>Dene</b> çıkar: hakkın gitmez, ödül ve puan da yok. Kuralları görmek için.</p>
 <div class="shots">
 <img src="img/shot_taht-ligi_tr.jpg" width="330" height="717" alt="Taht Düellosu" loading="lazy">
 <img src="img/shot_album_tr.jpg" width="330" height="717" alt="Canavar Albümü" loading="lazy">
@@ -217,15 +274,65 @@
 </div>
 </section>
 
+<section id="kule">
+<h2>Sonsuz Kule</h2>
+<p>4-5'ten sonra Etkinlikler'de "Kule". Kat kat tırmanırsın; her kat kısa bir savaş ve tek bir kural.</p>
+<ul>
+<li>Her 5. katta Tepegöz, her 10. katta Bekçi (bir diyar bossu) çıkar. Bekçi katında OTO yok.</li>
+<li>Zorluk gücüne göre ayarlanmaz: güçlendikçe yukarı çıkarsın. Aynı katta kaybettikçe düşman biraz yumuşar (en çok %15).</li>
+<li>Ödül yalnız ilk geçişte, deneme sınırsız. Her kat altın; 5, 15, 25… katlarda eşya; 10, 20, 30… katlarda silah taşı, Güç Parşömeni (Saldırı ya da Can'a +1) ve Cevher.</li>
+<li>Kule katın Hanedan'da sıfırlanmaz.</li>
+<li><b>Kule Yolu:</b> 10, 20, 30… katları geçince kupa ve elmas. Kule sıralaması da var.</li>
+</ul>
+</section>
+
 <section id="sonra">
-<h2>10-10'dan sonra</h2>
+<h2>Oyun sonu: 10-10'dan sonra</h2>
 <p>Zehrun'u yenip tacı geri alınca oyun bitmez.</p>
 <ul>
 <li><b>Hanedan:</b> tacı devredersin ve baştan başlarsın, ama güçlü. <b>Kalır:</b> eşyalar, petler, elmas, Mühür Ağacı. <b>Sıfırlanır:</b> bölümler, altın, odun-taş-kil, Atölye, krallık. Her devirde Mühür kazanırsın; Mühür Ağacı'nda kalıcı güce çevirirsin. Yeni hanedanda düşmanlar sertleşir, ganimet artar.</li>
-<li><b>Sonsuz Sefer:</b> sonu olmayan sefer, ne kadar dayanırsan.</li>
+<li><b>Yeni diyarlar:</b> 11. diyar Batık Kıyı (bossu Mürekkep Ana) ve 12. diyar Gök Harabeleri (bossu Fırtına Kuşu), her biri 10 bölüm.</li>
+<li><b>Uyanan Muhafızlar</b> (ikinci hanedandan itibaren): diyar bossları haftada bir dalga uyanır. Diyarın son bölümüne gir: muhafız iki yeni saldırıyla gelir. Her birini ilk yenişte elmas ve bir eşya.</li>
+<li><b>Kırık Taç'ın Sırrı:</b> dördüncü hikâye. Vezirin Yolu bitince başlar; 8 bölüm, her pazartesi bir yenisi. "!" işareti anlatanın binasında çıkar: Nur, Kerem ya da Defne. Sonunda Efsanevi Taç.</li>
 <li><b>Mitik Eşya:</b> Efsanevi'nin üstü. Demirci'de Efsanevi ★1 ve Kor ile dökülür; Kor savaşta düşer. Uzun bir yol.</li>
 </ul>
+<h3>Derinlik Haritaları</h3>
+<p>Sonsuz Sefer'in kartı Harita Masası'nı açar. Bir diyar seç, bir kat seç, istersen en çok 3 kural ekle. Kat ve kural arttıkça ganimet büyür. Her haritanın bir ganimet odağı var: odun, taş, kil ya da altın. Bitirdiğin katlar yıldız verir; yıldızlar ödül yolunda elmas, Hanedan Mührü ve silah taşına döner. Her gün 3 Harita Sözleşmesi: tutturursan ek ganimet ve elmas.</p>
+<ul>
+<li><b>Atlas:</b> her 5 yıldız bir puan. Puanı beş düğüme verirsin: odak kaynağı, kural ganimeti, Keşif Kolu, Kadim parçası, sunak.</li>
+<li><b>Kadim bosslar:</b> Kat 5 ve üstünü 3 kuralla bitirince Kadim parçası düşebilir; 3 parça bir anahtar. Kat 10 ve üstünde anahtarla diyarın bossu Kadim olarak gelir, iki kat canla. İlk zafer elmas ve Hanedan Mührü verir.</li>
+<li><b>Kanlı Sunak:</b> haritanın 3. ve 7. bölgesinde iki sunak çıkar. Kanlı Sunak'ı seçersen ganimet %15 artar ama düşmanlar %20 sertleşir.</li>
+<li><b>Keşif Kolu:</b> bitirdiğin harita ve kata 2, 4 ya da 8 saatlik ekip gönder; o haritanın ganimetiyle döner.</li>
+</ul>
+<h3>Güç ve koleksiyon</h3>
+<ul>
+<li><b>Kombo Kitabı:</b> Efsaneler Salonu'nda 24 kombo. Bulmadıkların tarifiyle görünür. Her yeni kombo bir kez elmas verir. En çok 3 kartı ★ ile işaretlersen seferin ilk kart seçimlerinde öne gelir.</li>
+<li><b>Mühür Becerileri:</b> ilk Taç Devri'nden sonra. Hanedan Mührüyle 24 pasif kart açılır (Ateş, Buz, Fırtına, Kutsal). Desteye en çok 4 kart koyarsın; seferde aynı etiketten 3 kart alınca uyum bonusu gelir.</li>
+<li><b>Sırlar:</b> 30 gizli görev; seferin sonunda bulunurlar. Elmas, Hanedan Mührü ya da kalıcı güç veren Kalıntı kazandırırlar.</li>
+<li><b>Hanedan Hazinesi:</b> Hanedan Mührüyle kahraman, kostüm, bina, eşya ve pet açılır. Açılan her şey kalıcıdır. Mühür satın alınmaz: taç devri, sırlar ve Kadim bosslar verir.</li>
+<li><b>Hanedan Emanetleri:</b> altı eşya Hanedan Mührüyle açılır ve üç derece yükselir. Her biri başka bir güç verir (kritik hasar, boss hasarı, ıskalatma…) ve her seferde kralın üstündedir.</li>
+</ul>
+<h3>Sen yokken</h3>
+<ul>
+<li><b>Gölge Seferi</b> (1-10'dan sonra): oyun kapalıyken saatte bir Gölge Kral sıradaki bölümü dener, en çok 10 saat. Yalnız rahat geçeceğin bölümü geçer; x-5 ve x-10 bosslarını her zaman sen yenersin. Mitik açıkken Kor da toplar (saatte 20).</li>
+<li><b>Ambar:</b> 10-10'dan sonra Ambar'a daha çok altın akar, daha uzun birikir ve ganimetine kaynak sandığı da girer.</li>
+</ul>
+<h3>Derin şehir</h3>
+<ul>
+<li>Kaynak ocakları Sv.40'a kadar çıkar. Seferden gelen odun, taş ve kil yarıya indi; asıl kaynak ocaklar ve haritalar.</li>
+<li>Çiftlik, Ambar, Sur ve Ahır iki uzmanlıktan birini seçer.</li>
+<li>Uzmanlığı ilk seçmek bedava, sonra kaynakla değişir; seçtiğin yol binanın işini büyütür.</li>
+</ul>
 <img class="shot" src="img/shot_hanedan_tr.jpg" width="330" height="717" alt="Hanedan penceresi" loading="lazy">
+</section>
+
+<section id="magaza">
+<h2>Mağaza</h2>
+<ul>
+<li><b>Toplu Paketler:</b> Yol Kesesi, Sefer Sandığı, Hükümdar Hazinesi. Elmas, sandık, eşya, altın ve kaynak bir arada. Etiketteki değer, içeriğin elmas fiyatını aynı paradaki elmas paketiyle karşılaştırır. İçerik diyarınla büyür; her paket haftada bir alınır.</li>
+
+<li><b>Kaynak Sandığı:</b> 60 elmas, günde en çok 2: ocaklarının 8 saatlik üretimi kadar odun, taş ve kil.</li>
+</ul>
 </section>
 
 </main>
@@ -233,5 +340,6 @@
 Bir şey eksik ya da yanlışsa oyunda Ayarlar › Bize yaz'dan söyle.<br>
 <a href="../">King Legends</a> · <a href="../gizlilik">Gizlilik</a>
 </footer>
+<script>document.querySelectorAll('.langs a').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('klw-lang',a.dataset.l)}catch(e){}})});</script>
 </body>
 </html>

@@ -5,25 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>King Legends Wiki</title>
 <meta name="description" content="King Legends player guide: getting started, heroes, gear, village, bosses, clans and events.">
+<script>(function(){try{if(localStorage.getItem('klw-lang'))return;var l=(navigator.language||'').toLowerCase().slice(0,2);if(['es','pt','fr','de','id','ru','ja','it'].indexOf(l)>=0)location.replace('../'+l+'/'+location.hash)}catch(e){}})();</script>
 <link rel="stylesheet" href="../wiki.css">
 </head>
 <body>
 <header>
 <h1>King Legends Wiki</h1>
 <p>Player guide · take back your crown</p>
-<a class="lang" href="../">Türkçe</a>
+<div class="langs"><a class="lang" href="../" data-l="tr" lang="tr">Türkçe</a><a class="lang on" href="../en/" data-l="en" lang="en">English</a><a class="lang" href="../es/" data-l="es" lang="es">Español</a><a class="lang" href="../pt/" data-l="pt" lang="pt-BR">Português</a><a class="lang" href="../fr/" data-l="fr" lang="fr">Français</a><a class="lang" href="../de/" data-l="de" lang="de">Deutsch</a><a class="lang" href="../id/" data-l="id" lang="id">Bahasa Indonesia</a><a class="lang" href="../ru/" data-l="ru" lang="ru">Русский</a><a class="lang" href="../ja/" data-l="ja" lang="ja">日本語</a><a class="lang" href="../it/" data-l="it" lang="it">Italiano</a></div>
 </header>
 <nav>
 <a href="#start">Getting started</a>
 <a href="#unlocks">When things open</a>
 <a href="#heroes">Heroes</a>
 <a href="#gear">Gear</a>
+<a href="#pets">Pets</a>
 <a href="#village">Village and sites</a>
+<a href="#city">City and market</a>
 <a href="#battle">Battle and AUTO</a>
 <a href="#bosses">Bosses</a>
 <a href="#clan">Clans</a>
 <a href="#events">Events</a>
-<a href="#after">After 10-10</a>
+<a href="#tower">Endless Tower</a>
+<a href="#after">Endgame</a>
+<a href="#shop">Shop</a>
 </nav>
 <main>
 
@@ -72,7 +77,7 @@
 <tr><td>1-7</td><td>Challenge, Enchants</td></tr>
 <tr><td>1-8</td><td>Wardrobe</td></tr>
 <tr><td>1-9</td><td>Resources (wood, stone, clay)</td></tr>
-<tr><td>1-10</td><td>Heroes, Clans, Omens, Iron Chest</td></tr>
+<tr><td>1-10</td><td>Heroes, Clans, Omens, Iron Chest, Shadow March</td></tr>
 <tr><td>2-1</td><td>Stable, Waterfall Valley, Rare companions</td></tr>
 <tr><td>2-2</td><td>Events, Clan Sites</td></tr>
 <tr><td>2-3</td><td>City Themes</td></tr>
@@ -82,12 +87,16 @@
 <tr><td>2-7</td><td>Pet Scouting</td></tr>
 <tr><td>2-8</td><td>Champion Hall</td></tr>
 <tr><td>2-9</td><td>Monster Album</td></tr>
-<tr><td>2-10</td><td>Clan Boss, Bulk buy</td></tr>
+<tr><td>2-10</td><td>Clan Boss, Bulk buy, Fire gear, Pet Dungeon</td></tr>
 <tr><td>3-1</td><td>Daily Run, Ancient Grove</td></tr>
 <tr><td>3-2</td><td>Gem Mine</td></tr>
 <tr><td>3-5</td><td>Daily Mines</td></tr>
 <tr><td>3-10</td><td>Throne Duel</td></tr>
-<tr><td>10-10</td><td>Dynasty, Endless March, Mythic Gear</td></tr>
+<tr><td>4-5</td><td>Endless Tower</td></tr>
+<tr><td>4-10</td><td>Ice gear</td></tr>
+<tr><td>6-10</td><td>Storm gear</td></tr>
+<tr><td>8-10</td><td>Holy gear</td></tr>
+<tr><td>10-10</td><td>Dynasty, Depth Maps, Mythic Gear, realms 11-12</td></tr>
 </table>
 <p class="note">The "Next" button in the city opens the Road Map, so you can also see what comes next from inside the game.</p>
 </section>
@@ -123,10 +132,40 @@
 <li>Levels you bought with gold belong to the <b>slot</b>, not the item. Swapping items keeps them.</li>
 <li>When something can merge, a dot lights up on the My Hero tab.</li>
 </ul>
+<h3>30 items, 5 families</h3>
+<p>Each slot takes an item from one of five families: <b>Throne</b> (your starting gear), <b>Fire</b> (after 2-10), <b>Ice</b> (4-10), <b>Storm</b> (6-10) and <b>Holy</b> (8-10). When a family opens, you get a free Rare item from it. Every item has its own rarity and its own power: the Fire crown burns foes around you, the Holy necklace tops up your HP now and then. Swapping items is free; "+", enchants and runes stay with the slot.</p>
+<p>Only the same item merges: 3 Epic Ember Crowns = 1 Legendary Ember Crown. Wear 2, 4 or 6 pieces of one family for a family bonus:</p>
+<table>
+<tr><th>Family</th><th>2 pieces</th><th>4 pieces</th><th>6 pieces</th></tr>
+<tr><td>Throne</td><td>Gold +10%</td><td>XP +10%</td><td>Damage and HP +8%</td></tr>
+<tr><td>Fire</td><td>Damage +4%</td><td>Area +8%</td><td>Death Blast +8%</td></tr>
+<tr><td>Ice</td><td>Damage taken -3%</td><td>Frost Touch +8%</td><td>Holy Shield every 12s</td></tr>
+<tr><td>Storm</td><td>Move speed +5%</td><td>Crit +4%</td><td>Spark +8%</td></tr>
+<tr><td>Holy</td><td>HP +5%</td><td>Regen +0.2/s</td><td>3% HP every 12s</td></tr>
+</table>
+<h3>Inventory</h3>
+<p>On My Hero, each slot is one row: the item you wear, its "+" level, its effect and what the next tier needs ("Next tier: Epic · 2/3"). When it's ready, a Merge button shows on the row. After a merge you see what merged, what you now wear and your Battle Power before and after. Tap an item for a "How does gear work?" page.</p>
+<h3>+11 to +15: Ore</h3>
+<p>+1 to +10 costs gold, and every try works. Past +10 you also need <b>Ore</b>, and a try can fail (the chance starts at 60% and is 15% at +15). A failed try costs only the Ore: no gold, no "+" and no item is lost, and each fail raises your next chance by 10%. Ore only comes from battle (60 seconds of fighting = 1 Ore, up to 90 a day) and starts dropping once a slot reaches +10. You can't buy it with gems.</p>
 <h3>Enchants (after 1-7)</h3>
 <p>Every Rare or better item gets one special power: a spark, a shield, a falling star and so on. Tap an item to see its enchant.</p>
 <h3>Weapons and runes</h3>
 <p>The cards you pick on a march give you weapons and passives. <b>Runes</b> go on your items and power up all your weapons: ruby for damage, sapphire for cooldown, emerald for spell power. One rune of each kind per item. Three matching runes merge into the next grade. Boss stages (x-5, x-10) and the Daily Hunt drop them.</p>
+</section>
+
+<section id="pets">
+<h2>Pets</h2>
+<p>Animal friends that fight next to your king: the Loyal Hound, the Wise Owl, the Sly Fox and the Baby Dragon. Your first pet comes after 1-2.</p>
+<ul>
+<li>Pets level up with gold in the Pets part of My Hero (up to level 50), and their look changes as they grow.</li>
+<li>You can take two pets into battle: one main, one Support.</li>
+<li>The <b>Stable</b> (2-1) makes feed. Feed trains your pet: it hits harder and gives lasting power.</li>
+<li><b>Roles:</b> the dog guards, the owl hunts bosses, the fox brings loot and the dragon burns crowds. Pick the pet for the fight.</li>
+<li><b>Evolution:</b> Pet Essence gives your pet stars, and each star makes it stronger (Lv.10 for ★1, Lv.50 for ★5). The 3rd star unlocks a new skill.</li>
+<li><b>Pet Dungeon</b> (after 2-10): only your pets can hurt the warden. Hold off the crowd and keep them alive. Each floor suits another pet. The reward is Pet Essence.</li>
+<li><b>Pet Scouting</b> (2-7): send bench pets out and they come back with feed and surprise loot.</li>
+</ul>
+<img class="shot" src="../img/shot_yoldas_en.jpg" width="330" height="717" alt="Your pet grew" loading="lazy">
 </section>
 
 <section id="village">
@@ -148,6 +187,20 @@
 <h3>Village</h3>
 <p><img class="px" src="../img/bld_farm.png" alt="">The Farm makes gold and chests pile up in the <img class="px" src="../img/bld_vault.png" alt="">Storehouse (up to 8 hours). Upgrading buildings gives lasting power. Later on: <img class="px" src="../img/bld_stable.png" alt="">the Stable (trains pets), Pet Scouting, <img class="px" src="../img/bld_mine.png" alt="">the Gem Mine (gems every day, floor by floor, 10 to 25 a day), and the <img class="px" src="../img/bld_wall.png" alt="">City Wall (every level gives HP and holds the gate on Siege Night).</p>
 <p>East of the village lies Waterfall Valley (you can fish in the lake), west of it the Ancient Grove.</p>
+</section>
+
+<section id="city">
+<h2>City, market and journals</h2>
+<ul>
+<li><b>Walking the village:</b> tap a spot and your king goes there. Push your finger all the way and hold to run. Near a door, tap Enter to open the building.</li>
+<li><b>Inside the buildings:</b> you can enter the Farm, Storehouse, Wall and Stable: collect, pick a specialty, upgrade. The Hero House holds the Forge and the Hall of Legends holds the Library.</li>
+<li><b>Market Square:</b> browse other players' stalls and buy what you need. Sell runes and gear at your own stall, at your own price. When it sells, collect the gold from your Mail.</li>
+<li><b>Mail:</b> gold from what you sold and goods you bought arrive here as letters. When mail arrives, a pigeon lands at your castle gate.</li>
+<li><b>Market Traders:</b> the traders bring new goods every night, with a deal of the day.</li>
+<li><b>Order Board:</b> at the market gate, 3 orders a day: resources, gems and an item from your bag. Deliver them for gold and gems. Finish all three to open the daily chest.</li>
+<li><b>Requests:</b> ask for a good the Market doesn't have and it shows on the board. Someone who has it sells at your price, and you tap Buy. Sell to a newer player and you get a Master's share.</li>
+<li><b>Journals:</b> five journals: lake, monsters, bosses, achievements and events. As they fill, your king gains lasting Attack and HP. Small things count too: a new fish, one achievement.</li>
+</ul>
 </section>
 
 <section id="battle">
@@ -184,11 +237,13 @@
 <h2>Clans</h2>
 <p>After 1-10 you can join a clan or found your own. A clan makes you stronger; playing alone is fine too.</p>
 <ul>
-<li><b>Clan village:</b> members build together. The clan bonus adds to everyone's Attack and HP.</li>
+<li><b>Clan village:</b> your clanmates walk around and say hi. Tap a building and your king runs to its door and opens that page. The week's boss is up north, the Wall gate down south. Members build together; the clan bonus adds to everyone's Attack and HP.</li>
 <li><b>Donations:</b> donate gold or gems to the clan treasury and the clan grows.</li>
 <li><b>Clan Sites:</b> grow with donations; everyone makes more wood, stone and clay.</li>
 <li><b>Clan Boss (after 2-10):</b> the week's giant boss. One fight a day, played by hand. Your clan takes it down together.</li>
 <li><b>Clan War:</b> weekly, for your clan's score.</li>
+<li><b>Clan Watch:</b> a member who defends, hits the World Boss or duels is on watch that day. With 3, 5 or 8 members on watch, everyone's defense and boss points go up by 10%, 20% or 30%.</li>
+<li><b>Clan Atlas:</b> every Depth Map you finish gives your clan points equal to its depth. The weekly total has 3 tiers, and everyone who added points gets a reward. Last week's tier becomes this week's Map Room: more map loot.</li>
 </ul>
 <img class="shot" src="../img/shot_klan-koyu_en.jpg" width="330" height="717" alt="Clan village" loading="lazy">
 </section>
@@ -205,11 +260,14 @@
 <tr><td>Daily Run</td><td>Same map and cards for everyone each day. One try, a daily ranking.</td></tr>
 <tr><td>Siege Night</td><td>On weekends Zehrun besieges your city. A stronger wall holds longer and pays more.</td></tr>
 <tr><td>World Boss</td><td>On some weekends, a boss everyone hits together instead of the siege.</td></tr>
-<tr><td>Throne Duel</td><td>After 3-10. 60-second duels against other kings' shadows, 3 a day, climb the ranking.</td></tr>
+<tr><td>Throne Duel</td><td>After 3-10. 60-second duels against other kings' shadows, 3 a day, climb the ranking. The ruler who beat you waits at the top of the list that day: one rematch a day, and a win doubles your gold.</td></tr>
+<tr><td>Arena of the Week</td><td>After 10-10. Five goals every Monday: duels, defense, maps, a boss and power. A chest at 3 goals, a big chest at 5.</td></tr>
+<tr><td>Free Rewards</td><td>Free rewards from ads, all in one place. Every ad you watch today is a step on the Ad Path: extra rewards at 3, 6 and 10. None of it is required.</td></tr>
 <tr><td>Season Pass</td><td>Earn points on your marches and claim a reward at every step.</td></tr>
 <tr><td>Monster Album</td><td>Every monster you defeat joins the album. Fill a page for gems.</td></tr>
 <tr><td>Tales</td><td>Stories of people in your city: Shepherd Defne's lambs, Master Kerem's forge, Seer Nur's trail.</td></tr>
 </table>
+<p class="note">In modes with limited entries, your first visit offers a one-time <b>Practice</b>: your entry isn't used, and there is no reward or score. It's for learning the rules.</p>
 <div class="shots">
 <img src="../img/shot_taht-ligi_en.jpg" width="330" height="717" alt="Throne Duel" loading="lazy">
 <img src="../img/shot_album_en.jpg" width="330" height="717" alt="Monster Album" loading="lazy">
@@ -217,15 +275,65 @@
 </div>
 </section>
 
+<section id="tower">
+<h2>Endless Tower</h2>
+<p>After 4-5, "Tower" shows up under Events. You climb floor by floor; each floor is one short battle with one rule.</p>
+<ul>
+<li>Every 5th floor brings the Cyclops, every 10th a Warden (a realm boss). No AUTO on Warden floors.</li>
+<li>Difficulty doesn't scale to your power: get stronger to climb higher. Each loss on the same floor softens the foes a little (up to 15%).</li>
+<li>Rewards only on the first clear, unlimited tries. Every floor gives gold; floors 5, 15, 25… give gear; floors 10, 20, 30… give a rune, a Power Scroll (+1 to Attack or HP) and Ore.</li>
+<li>Your tower floor doesn't reset with a Dynasty.</li>
+<li><b>Tower Path:</b> clear floors 10, 20, 30… for a trophy and gems. There is a tower ranking too.</li>
+</ul>
+</section>
+
 <section id="after">
-<h2>After 10-10</h2>
+<h2>Endgame: after 10-10</h2>
 <p>Beating Zehrun and taking back the crown isn't the end.</p>
 <ul>
 <li><b>Dynasty:</b> pass the crown and start over, but stronger. <b>Stays:</b> gear, pets, gems, Seal Tree. <b>Resets:</b> stages, gold, wood-stone-clay, Workshop, kingdom. Each succession earns Seals, which you turn into lasting power in the Seal Tree. In a new dynasty foes get tougher and loot grows.</li>
-<li><b>Endless March:</b> a march with no end. Survive as long as you can.</li>
+<li><b>New realms:</b> realm 11, the Drowned Coast (boss: the Ink Mother), and realm 12, the Sky Ruins (boss: the Storm Roc), 10 stages each.</li>
+<li><b>Awakened Guardians</b> (from your second dynasty): realm bosses wake up in weekly waves. Enter a realm's last stage: the guardian brings two new attacks. Beat each one for the first time for gems and an item.</li>
+<li><b>Secret of the Broken Crown:</b> the fourth tale. It starts once the Vizier's Trail is done; 8 chapters, a new one every Monday (look for the "!" on the storyteller's house: Nur, Kerem or Defne), with a Legendary Crown at the end.</li>
 <li><b>Mythic Gear:</b> above Legendary. Forge a Legendary ★1 with Embers at the Smithy; Embers come from battle. A long road.</li>
 </ul>
+<h3>Depth Maps</h3>
+<p>The Endless March card opens the Map Table. Pick a realm, pick a depth and add up to 3 rules if you like. Deeper maps and more rules mean more loot. Each map has a loot focus: wood, stone, clay or gold. Cleared depths give stars, and stars turn into gems, Dynasty Seals and runes on the reward track. Every day brings 3 Map Contracts: hit one for extra loot and gems.</p>
+<ul>
+<li><b>Atlas:</b> every 5 stars give a point. Spend points on five nodes: focus resource, rule loot, scouts, Ancient shards and altars.</li>
+<li><b>Ancient bosses:</b> clear Depth 5 or deeper with 3 rules and an Ancient shard may drop; 3 shards make a key. At Depth 10 and deeper, a key turns the realm's boss Ancient, with double HP. The first win gives gems and Dynasty Seals.</li>
+<li><b>Blood Altar:</b> two altars show up in zones 3 and 7 of a map. Pick the Blood Altar for +15% loot, but foes get 20% tougher.</li>
+<li><b>Patrol:</b> send a patrol to a map and depth you've cleared for 2, 4 or 8 hours; it comes back with that map's loot.</li>
+</ul>
+<h3>Power and collections</h3>
+<ul>
+<li><b>Combo Book:</b> 24 combos in the Hall of Legends. Ones you haven't found show their recipe. Each new combo pays gems once. Star up to 3 cards and one of them comes first in your early card picks.</li>
+<li><b>Seal Skills:</b> after your first succession. Dynasty Seals unlock 24 passive cards (Fire, Ice, Storm, Holy). Put up to 4 in your deck; take 3 cards of one tag in a march for a harmony bonus.</li>
+<li><b>Secrets:</b> 30 hidden quests, found at the end of a march. They give gems, Dynasty Seals or Relics with lasting power.</li>
+<li><b>Dynasty Vault:</b> use Dynasty Seals to unlock heroes, outfits, buildings, items and pets. Everything you unlock is yours for good. Seals can't be bought: passing the crown, secrets and Ancient bosses give them.</li>
+<li><b>Dynasty Heirlooms:</b> six items open with Dynasty Seals and rise three levels. Each gives a different power (critical damage, boss damage, dodge…) and is on your king in every run.</li>
+</ul>
+<h3>While you're away</h3>
+<ul>
+<li><b>Shadow March</b> (after 1-10): while the game is closed, your Shadow King tries the next stage every hour, for up to 10 hours. It only clears stages you'd clear with ease; you always beat the x-5 and x-10 bosses yourself. Once Mythic is open it gathers Embers too (20 an hour).</li>
+<li><b>Storehouse:</b> after 10-10 more gold flows in, it fills for longer, and resource chests join its loot.</li>
+</ul>
+<h3>Deep city</h3>
+<ul>
+<li>Resource sites go up to level 40. Marches now bring half the wood, stone and clay; sites and maps become the main source.</li>
+<li>The Farm, Storehouse, Wall and Stable each pick one of two specialties.</li>
+<li>The first pick is free; switching costs materials. Your path boosts what the building does.</li>
+</ul>
 <img class="shot" src="../img/shot_hanedan_en.jpg" width="330" height="717" alt="Dynasty window" loading="lazy">
+</section>
+
+<section id="shop">
+<h2>Shop</h2>
+<ul>
+<li><b>Bundles:</b> Traveler's Pouch, Campaign Chest, Ruler's Hoard. Gems, chests, an item, gold and materials together. The value tag compares the contents' gem price with a gem pack for the same money. Contents grow with your realm; each bundle can be bought once a week.</li>
+
+<li><b>Materials Crate:</b> 60 gems, up to 2 a day: wood, stone and clay worth 8 hours of your sites' output.</li>
+</ul>
 </section>
 
 </main>
@@ -233,5 +341,6 @@
 Something missing or wrong? Tell us in the game under Settings › Write to us.<br>
 <a href="../../">King Legends</a> · <a href="../../privacy">Privacy</a>
 </footer>
+<script>document.querySelectorAll('.langs a').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('klw-lang',a.dataset.l)}catch(e){}})});</script>
 </body>
 </html>

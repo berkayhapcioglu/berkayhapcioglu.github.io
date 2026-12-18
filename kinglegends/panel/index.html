@@ -934,16 +934,16 @@ async function loadList() {
       // Kartın usd'si oyunun kendi sayımıdır (sahte alım da girer): sıralama gerçek mağaza alımına göre, imzasızlar ayrı yazılır
       ps = ps.filter((p) => p.usd > 0);
       const { rows } = await purchasesAll().catch(() => ({ rows: [] }));
-      const realBy = new Map(), fakeBy = new Map();
-      rows.forEach((r) => { const m = realBuy(r) ? realBy : fakeBuy(r) ? fakeBy : null; if (m) m.set(r._inst, (m.get(r._inst) || 0) + Number(r.usd || 0)); });
-      ps.forEach((p) => { p._real = realBy.get(p.id) || 0; p._fakeUsd = fakeBy.get(p.id) || 0; });
+      const realBy = new Map(), fakeBy = new Map(), realN = new Map();
+      rows.forEach((r) => { const m = realBuy(r) ? realBy : fakeBuy(r) ? fakeBy : null; if (m) m.set(r._inst, (m.get(r._inst) || 0) + Number(r.usd || 0)); if (realBuy(r)) realN.set(r._inst, (realN.get(r._inst) || 0) + 1); });
+      ps.forEach((p) => { p._real = realBy.get(p.id) || 0; p._fakeUsd = fakeBy.get(p.id) || 0; p._realN = realN.get(p.id) || 0; });
       ps.sort((a, b) => b._real - a._real || a._fakeUsd - b._fakeUsd);
     }
     if (plKey === "wallFails") ps = ps.filter((p) => p.wallFails >= 5);
     ps = ps.slice(0, 100);
     const v = { playSec: (p) => [dur(p.playSec), `${p.days} gün · ${p.sessions} oturum`], last: (p) => [ago(p.last), dur(p.playSec)],
       first: (p) => [dateOnly(p.first), ago(p.last)], usd: (p) => (p._fakeUsd && !p._real ? ["sahte", `${usd(p._fakeUsd)} imzasız alım · gelire sayılmaz`] : !p._real ? ["test", `${p.purchases} test alımı · gelire sayılmaz`]
-        : [usd(p._real), `${p.purchases} alım${p.vip ? " · VIP" : ""}${p._fakeUsd ? ` · ${usd(p._fakeUsd)} imzasız` : ""}`]),
+        : [usd(p._real), `${p._realN} gerçek alım${p.purchases > p._realN ? ` (${p.purchases - p._realN} test/sahte sayılmadı)` : ""}${p.vip ? " · VIP" : ""}${p._fakeUsd ? ` · ${usd(p._fakeUsd)} imzasız` : ""}`]),
       wallFails: (p) => [p.wallAt + " ×" + p.wallFails, "ilerlemeden ölüm"] }[plKey];
     box.innerHTML = ps.map((p, i) => { const [a, b] = v(p); return playerRow(p, esc(a), esc(b), i + 1); }).join("") || `<div class="muted">Bu listede kimse yok.</div>`;
     $("plNote").textContent = { playSec: "Toplam oynama süresi (kurulumdan beri).", last: "Kartın son güncellendiği an: oyun açıkken en sık 3 dakikada bir.", first: "Kurulum tarihi.", usd: "Kartta yazan toplam (mağaza kesintisi öncesi, yaklaşık). Ayrıntı oyuncu sayfasında.", wallFails: "5+ kez ölüp ilerleyemeyenler; yanında takıldığı bölüm." }[plKey]

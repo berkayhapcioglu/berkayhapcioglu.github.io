@@ -281,6 +281,7 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
     </div>
     <div class="card"><h2>İşaretli hesaplar</h2><div id="flagList" class="list"></div><div class="note" id="flagNote"></div></div>
     <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın.</div><div id="fakeList" class="list"></div></div>
+    <div class="card"><h2>Başka imzalı APK</h2><div class="sub">Google Play sürümü olduğunu söyleyen ama Play'in imzasını taşımayan kopyalar (1.1.8'den itibaren). Çoğunlukla değiştirilip yeniden imzalanmış APK'dır. Tek başına kanıt sayılmaz, oyuncunun sayfasına bak.</div><div id="certList" class="list"></div></div>
     <div class="card"><h2>Güçlü şüphe</h2><div class="sub">Birden çok bağımsız iz: kayıt iki kez dışarıda değişmiş, ya da hem kayıt hem saat.</div><div id="strongList" class="list"></div></div>
     <div class="card"><h2>İzlemede</h2><div class="sub">Tek iz. Çoğu zaman masum (telefon saati yanlış, eski sürüm). İşaretlemeden önce oyuncunun sayfasına bak.</div><div id="watchList" class="list"></div></div>
     <p class="note" id="susNote"></p>
@@ -618,7 +619,7 @@ function norm(id, d) {
     adsSkipped: n("adsSkipped"), adsMissing: n("adsMissing"), interstitials: n("interstitials"), onboard: n("onboard"),
     survey: d.survey || "", errors: n("errors"), launches: n("launches"), dirty: n("dirty"), saveFix: n("saveFix"),
     ab: d.ab || "", skew: n("skew"), won1010: ts(d.won1010), ach: n("ach"), endless: n("endless"),
-    era: n("era"), eraAt: ts(d.eraAt), eraFrom: d.eraFrom || "", cheat: d.cheat || "", cheatDev: d.cheatDev || "", clk: n("clk"), onb: d.onb || "" };
+    era: n("era"), eraAt: ts(d.eraAt), eraFrom: d.eraFrom || "", cheat: d.cheat || "", cheatDev: d.cheatDev || "", clk: n("clk"), onb: d.onb || "", apkCert: String(d.apkCert || "").toLowerCase() };
 }
 const churned = (p) => Date.now() - p.last > 3 * DAY;
 function shrinking(p) { const r = p.recent; if (r.length < 6) return false; const a = avg(r.slice(0, 3)), b = avg(r.slice(-3)); return a > 120 && b < a * 0.6; }
@@ -695,10 +696,10 @@ async function flagWrite(acct, on, why, note, sid) {
 }
 async function askFlag(acct, sid, name, level) {
   if (!acct) { toast("Bu oyuncunun hesabı yok (misafir): işaret hesaba konur."); return false; }
-  const warn = level === "watch" ? "<p class='err'>Tek iz var; çoğu zaman masumdur. Emin değilsen işaretleme, izlemede kalsın.</p>"
+  const warn = level === "watch" || level === "apk" ? "<p class='err'>Tek iz var; çoğu zaman masumdur. Emin değilsen işaretleme, izlemede kalsın.</p>"
     : level === "none" ? "<p class='err'>Bu hesapta hile izi yok; elle işaretliyorsun. Nedenini nota yaz (oyuncu itiraz ederse bakarsın).</p>" : "";
   const r = await ask(`<b>${esc(name)}</b> işaretlensin mi?<p class="muted">Kendi oyununu oynamaya devam eder; pazara, sıralamalara ve klan bağışına yazamaz. Oyunda nazik bir uyarı ve "İtiraz et" görür. İstediğin an kaldırırsın.</p>${warn}Neden:`, "İşaretle",
-    { choices: level === "none" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : level === "satin" ? [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : "Not (isteğe bağlı)" });
+    { choices: level === "none" || level === "apk" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : level === "satin" ? [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : level === "apk" ? "Not (ör. başka imzalı APK)" : "Not (isteğe bağlı)" });
   if (!r) return false;
   try { await flagWrite(acct, true, r.choice, r.text, sid); toast("İşaretlendi."); return true; } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
@@ -1032,8 +1033,22 @@ async function fakeBuyers() {
   rows.filter(fakeBuy).forEach((r) => { if (!m.has(r._inst)) m.set(r._inst, []); m.get(r._inst).push(r); });
   return [...m.entries()].map(([inst, list]) => ({ inst, list, c: buyCard.get(inst) || null, last: Math.max(...list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
 }
+// 1.1.8+ Android kartı: apkCert = APK imza sertifikasının SHA-256'sının ilk 16 hanesi. Play'den gelen her kopya Play imza anahtarını taşır.
+const PLAY_CERT = "ac690e180418a6d2", UPLOAD_CERT = "ebb0f9c39f05866f";
+async function certOdd() {
+  const ps = await cards(Q(PL(), W("apkCert", "!=", PLAY_CERT), L(300)));
+  const odd = ps.filter((p) => p.channel === "play" && p.apkCert && p.apkCert !== PLAY_CERT && !testDevs.has(p.id));
+  // Biçim beklenenden farklıysa herkes buraya düşer: 30+ kartta aynı değer çoğunluktur (gerçek Play), gösterilmez
+  const big = new Set(count(odd, (p) => p.apkCert).filter(([, v]) => v >= 30).map(([k]) => k));
+  return { odd: odd.filter((p) => !big.has(p.apkCert)), majority: big.size };
+}
 async function openSuspects() {
-  ["flagList", "strongList", "watchList", "fakeList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
+  certOdd().then((r) => {
+    $("certList").innerHTML = r.odd.map((p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc([p.sid, model(p.model), "oyun " + p.app, "imza " + p.apkCert, ago(p.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${p.acct ? `<button class="small danger" data-flag="${esc(p.acct)}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="apk">İşaretle</button>` : `<small>misafir</small>`}</span></div>`).join("")
+      || `<div class="muted">Yok.${r.majority ? "" : " (Eski sürümler bu bilgiyi göndermez.)"}</div>`;
+    document.querySelectorAll("#certList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, "apk")) openSuspects(); }));
+  }, (e) => { $("certList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
+  ["flagList", "strongList", "watchList", "fakeList", "certList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
   fakeBuyers().then((fb) => {
     $("fakeList").innerHTML = fb.map((x) => {
       const c = x.c || {}, name = pname(c.nick, c.sid || x.inst.slice(0, 8));
@@ -1353,7 +1368,8 @@ async function openPlayer(id) {
         <dt>Son ekran</dt><dd>${esc(c.lastScreen || "–")}${c.inRun ? " (savaşın ortasında)" : ""}</dd>
         <dt>Klan</dt><dd>${clan ? esc(clan.name || cl.clan) : "yok"}</dd>
         <dt>Reklam</dt><dd>${c.adsWatched} ödüllü izledi (toplam; günlük sayı tutulmuyor)</dd>
-        <dt>Cihaz</dt><dd>${esc(model(c.model))} · ${esc(osShort(c.os))} · oyun ${esc(c.app)}${c.build ? " (" + esc(c.build) + ")" : ""} · ${esc(cName(c.region))} · ${esc(langName(c.lang))}</dd>
+        <dt>Cihaz</dt><dd>${esc(model(c.model))} · ${esc(osShort(c.os))} · oyun ${esc(c.app)}${c.build ? " (" + esc(c.build) + ")" : ""} · ${esc(cName(c.region))} · ${esc(langName(c.lang))}</dd>${c.apkCert ? `
+        <dt>APK imzası</dt><dd>${c.apkCert === PLAY_CERT ? "Google Play imzası" : c.apkCert === UPLOAD_CERT ? "bizim test APK imzası" : `<span class="chip bad">başka imza</span> APK değiştirilip yeniden imzalanmış olabilir`}</dd>` : ""}
         ${list.length > 1 ? `<dt>Başka cihaz</dt><dd>${list.slice(1).map((x) => `${esc(model(x.model))}, ${ago(x.last)}`).join(" · ")}</dd>` : ""}
       </dl></div>`;
     } else {

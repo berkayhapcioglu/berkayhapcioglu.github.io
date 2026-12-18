@@ -280,6 +280,7 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
       <div class="sub">İzler Hile Kalkanı'ndan gelir: kaydı oyunun dışında değiştirmek, saati ileri almak. İmzasız satın alma yalnız bilgidir, oyuncunun sayfasında yazar. <b>Çok oynamak, oto av ve ikinci hesap hiçbir zaman şüphe sayılmaz.</b> Yasak otomatik değil: işaretli hesap kendi oyununu oynar, yalnız pazara, sıralamalara ve klan bağışına yazamaz. İşareti yalnız sen koyarsın ve kaldırırsın.</div>
     </div>
     <div class="card"><h2>İşaretli hesaplar</h2><div id="flagList" class="list"></div><div class="note" id="flagNote"></div></div>
+    <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın.</div><div id="fakeList" class="list"></div></div>
     <div class="card"><h2>Güçlü şüphe</h2><div class="sub">Birden çok bağımsız iz: kayıt iki kez dışarıda değişmiş, ya da hem kayıt hem saat.</div><div id="strongList" class="list"></div></div>
     <div class="card"><h2>İzlemede</h2><div class="sub">Tek iz. Çoğu zaman masum (telefon saati yanlış, eski sürüm). İşaretlemeden önce oyuncunun sayfasına bak.</div><div id="watchList" class="list"></div></div>
     <p class="note" id="susNote"></p>
@@ -635,9 +636,16 @@ function liRow(href, name, meta, val, valSub, rank) {
 async function receiptLine(ids) {
   const out = $("rcptBox");
   try {
-    const rs = (await Promise.all(ids.map((id) => docs(col("players", id, "receipts"))))).flat();
-    if (!rs.length) { out.textContent = "Satın alma kanıtı: kayıt yok (Hile Kalkanı'lı sürümden önceki satın almalar kanıt yazmaz)."; return; }
+    const rs = (await Promise.all(ids.map((id) => docs(col("players", id, "receipts")).then((a) => a.map((r) => Object.assign(r, { _inst: id })))))).flat();
     const vs = await Promise.all(rs.map((r) => KLHile.verifyReceipt(r).catch((e) => ({ ok: false, why: String(e) }))));
+    // Satın alma satırları: mağaza kanalındaki alımın kanıtı yoksa ya da imzası tutmuyorsa "gelire sayılmaz"
+    const byKey = new Map(); rs.forEach((r, i) => { byKey.set(r._inst + "|" + String(r.tx || r.id).replace(/\//g, "_"), vs[i]); byKey.set(r._inst + "|" + r.id, vs[i]); });
+    document.querySelectorAll("span.pf").forEach((el) => {
+      const v = byKey.get(el.dataset.k);
+      if (v) el.innerHTML = v.ok ? `<span class="chip good">imzalı</span>` : `<span class="chip bad">imzasız · gelire sayılmaz</span>`;
+      else if (el.dataset.store === "1") el.innerHTML = `<span class="chip bad">kanıt yok · gelire sayılmaz</span>`;
+    });
+    if (!rs.length) { out.textContent = "Satın alma kanıtı: kayıt yok. Mağaza sürümündeki gerçek alım her zaman imzalı kanıt yazar; kanıtı olmayan mağaza alımı gelire sayılmaz."; return; }
     const rows = rs.map((r, i) => {
       const v = vs[i];
       const store = r.plat === "ios" ? "Apple" : r.plat === "android" ? "Google" : esc(r.plat || "?");
@@ -690,7 +698,7 @@ async function askFlag(acct, sid, name, level) {
   const warn = level === "watch" ? "<p class='err'>Tek iz var; çoğu zaman masumdur. Emin değilsen işaretleme, izlemede kalsın.</p>"
     : level === "none" ? "<p class='err'>Bu hesapta hile izi yok; elle işaretliyorsun. Nedenini nota yaz (oyuncu itiraz ederse bakarsın).</p>" : "";
   const r = await ask(`<b>${esc(name)}</b> işaretlensin mi?<p class="muted">Kendi oyununu oynamaya devam eder; pazara, sıralamalara ve klan bağışına yazamaz. Oyunda nazik bir uyarı ve "İtiraz et" görür. İstediğin an kaldırırsın.</p>${warn}Neden:`, "İşaretle",
-    { choices: level === "none" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : "Not (isteğe bağlı)" });
+    { choices: level === "none" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : level === "satin" ? [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : "Not (isteğe bağlı)" });
   if (!r) return false;
   try { await flagWrite(acct, true, r.choice, r.text, sid); toast("İşaretlendi."); return true; } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
@@ -745,12 +753,14 @@ async function purchasesAll() {
     const part = need.slice(i, i + 30);
     try { (await cards(Q(PL(), W(F().documentId(), "in", part)))).forEach((c) => buyCard.set(c.id, c)); } catch (e) { }
   }
-  // Google Play test hesabı: makbuz metninde purchaseType 0 (Play'in lisans testi). Yalnız mağaza paketindeki Play alımlarına bakılır.
-  const playInst = [...new Set(rows.filter((r) => r.env === "play" && (buyCard.get(r._inst) || {}).channel === "play").map((r) => r._inst))].slice(0, 80);
-  const testTx = new Set();
-  await Promise.all(playInst.map((id) => docs(col("players", id, "receipts")).then((rs) => rs.forEach((x) => {
-    try { if (Number(JSON.parse(x.json || "{}").purchaseType) === 0) testTx.add(x.tx || x.id); } catch (e2) { }
-  })).catch(() => {})));
+  // Satın alma kanıtı (Hile Kalkanı: players/{kurulum}/receipts/{tx}). Gerçek mağaza alımı her zaman mağazanın imzasıyla gelir
+  // (oyun imzasızı vermez). Değiştirilmiş APK sahte alım üretirse imza tutmaz ya da kanıt hiç yazılmaz: o alım gelire girmez,
+  // Şüpheli'de "doğrulanamayan satın alma" olarak listelenir. Play test hesabı: makbuzda purchaseType 0.
+  const storeInst = [...new Set(rows.filter((r) => STORE.includes((buyCard.get(r._inst) || {}).channel) && !testDevs.has(r._inst)).map((r) => r._inst))].slice(0, 200);
+  const rcpt = new Map();   // kurulum|tx → kanıt
+  const txKey = (t) => String(t || "").replace(/\//g, "_");
+  await Promise.all(storeInst.map((id) => docs(col("players", id, "receipts")).then((rs) => rs.forEach((x) => { rcpt.set(id + "|" + txKey(x.tx || x.id), x); rcpt.set(id + "|" + x.id, x); })).catch(() => {})));
+  const canVerify = !!(window.KLHile && KLHile.verifyReceipt);
   rows.forEach((r) => {
     const c = buyCard.get(r._inst);
     r._ch = c ? c.channel : "";
@@ -758,13 +768,27 @@ async function purchasesAll() {
     r._first = c ? c.first : 0;
     r._at = ts(r.bought || r.at);
     r._refund = r.src === "revoked" || String(r.id).endsWith("-r");
+    r._rc = STORE.includes(r._ch) && !testDevs.has(r._inst) ? rcpt.get(r._inst + "|" + txKey(r.tx || r.id)) || null : undefined;
+    let ptype = -1; try { if (r._rc && r._rc.json) ptype = Number(JSON.parse(r._rc.json).purchaseType); } catch (e2) { }
     r._test = testDevs.has(r._inst) ? "Senin test cihazın" : r.env === "Sandbox" || r.env === "Xcode" ? "Apple deneme ortamı" : r._ch && !STORE.includes(r._ch) ? CH[r._ch] || r._ch
-      : testTx.has(String(r.tx || "").replace(/\//g, "_")) ? "Play test hesabı" : "";
+      : ptype === 0 ? "Play test hesabı" : "";
+    r._fake = "";
   });
+  // İmza denetimi: yalnız mağaza kanalında, test sayılmayan, iade olmayan alımlar
+  // (Play test hesabı da denetlenir: sahte makbuz kendine "test" yazarsa imzası yine tutmaz)
+  await Promise.all(rows.filter((r) => r._rc !== undefined && (!r._test || r._test === "Play test hesabı") && !r._refund).map(async (r) => {
+    if (!r._rc) { r._fake = "kanıt yok"; return; }
+    if (!canVerify) return;
+    try {
+      const v = await KLHile.verifyReceipt(r._rc);
+      if (!v.ok) { r._fake = "imza tutmuyor" + (v.why && v.why !== "imza tutmuyor" ? " (" + v.why + ")" : ""); r._test = ""; }
+      else if (v.env === "Sandbox") r._test = "Apple deneme ortamı";
+    } catch (e3) { r._fake = "imza denetlenemedi"; }
+  }));
   buyCache = { rows, how }; buyCacheAt = Date.now();
   return buyCache;
 }
-const realBuy = (r) => !r._test && !r._refund;
+const realBuy = (r) => !r._test && !r._refund && !r._fake;
 // Ürün adları (Store.cs); listede olmayan kimlik olduğu gibi yazılır
 const PROD = { starter: "Başlangıç paketi", "gems.s": "Elmas 80", "gems.m": "Elmas 500", "gems.l": "Elmas 1.100", "gems.xl": "Elmas 2.400", "gems.xxl": "Elmas 6.500",
   vip30: "Kral Ayrıcalığı (30 gün)", vip: "Kral Ayrıcalığı (abonelik)", "vip.monthly": "Kral Ayrıcalığı (abonelik)", noads: "Reklamsız", adfree: "Reklamsız Krallık",
@@ -773,6 +797,7 @@ const PROD = { starter: "Başlangıç paketi", "gems.s": "Elmas 80", "gems.m": "
   "clan.feast": "Klan Ziyafeti", "mythic.chest": "Demirci Sandığı" };
 const prodName = (id) => { const k = String(id || "").replace(/^com\.berkayhapcioglu\.kinglegends\./, ""); return PROD[k] || k || "?"; };
 const testBuy = (r) => !!r._test && !r._refund;
+const fakeBuy = (r) => !!r._fake && !r._test && !r._refund;   // mağaza kanalı ama kanıtı yok ya da imzası tutmuyor
 const storeName = (r) => (r._ch === "play" || r.env === "play" ? "Google Play" : "App Store");
 
 // Bugün: düz cümleli özet + 4 sayı + son 14 günde gelenler (iPhone / Android) + yapılacaklar + son mesajlar
@@ -793,10 +818,10 @@ async function openToday() {
     let rev = "–", revNote = "satın alma okunamadı", revSum = null, revN = 0;
     try {
       const { rows } = await purchasesAll();
-      const wk = rows.filter((r) => realBuy(r) && r._at >= now - 7 * DAY), tw = rows.filter((r) => testBuy(r) && r._at >= now - 7 * DAY);
+      const wk = rows.filter((r) => realBuy(r) && r._at >= now - 7 * DAY), tw = rows.filter((r) => testBuy(r) && r._at >= now - 7 * DAY), fw = rows.filter((r) => fakeBuy(r) && r._at >= now - 7 * DAY);
       revSum = wk.reduce((s, r) => s + Number(r.usd || 0), 0); revN = wk.length;
       rev = usd(revSum);
-      revNote = (revN ? `${revN} gerçek alım · App Store + Google Play · kesinti öncesi` : "bu hafta gerçek alım yok") + (tw.length ? ` · ${tw.length} test alımı sayılmadı` : "");
+      revNote = (revN ? `${revN} gerçek alım · App Store + Google Play · kesinti öncesi` : "bu hafta gerçek alım yok") + (tw.length ? ` · ${tw.length} test alımı sayılmadı` : "") + (fw.length ? ` · ${fw.length} doğrulanamayan alım sayılmadı` : "");
     } catch (e) { revNote = errText(e); }
     const diff = (a, b) => (a === b ? "dünle aynı" : a > b ? `dünden ${a - b} fazla` : `dünden ${b - a} az`);
     const diff7 = (a, b) => (!b ? "" : a >= b * 3 ? `, önceki 7 günün <span class="st good">${Math.round(a / b)} katı</span>` : a >= b * 1.15 ? `, önceki 7 günden <span class="st good">%${Math.round((a / b - 1) * 100)} fazla</span>` : a <= b * 0.85 ? `, önceki 7 günden <span class="st bad">%${Math.round((1 - a / b) * 100)} az</span>` : ", önceki 7 günle yaklaşık aynı");
@@ -868,7 +893,9 @@ async function todo() {
   } catch (e) { items.push(`<div class="err">Mesajlar okunamadı: ${esc(errText(e))}</div>`); $("lastMsgs").innerHTML = ""; }
   try { add("Sohbet şikayeti", new Set((await docs(col("chatReports"))).map((r) => r.target)).size, "#destek", true, "Apple 24 saat içinde bakılmasını ister"); } catch (e) { }
   try { add("Bildirilen ad", new Set((await docs(col("reports"))).map((r) => r.target)).size, "#destek", false); } catch (e) { }
-  try { const s = await suspects(); add("Güçlü hile şüphesi", s.strong.length, "#supheli", true, s.flags.length ? `${s.flags.length} hesap işaretli` : ""); badge("nSus", s.strong.length); } catch (e) { }
+  let fakeN = 0;
+  try { const { rows } = await purchasesAll(); fakeN = new Set(rows.filter(fakeBuy).map((r) => r._inst)).size; if (fakeN) add("Doğrulanamayan satın alma", fakeN, "#supheli", true, "mağaza imzası yok: sahte alım olabilir"); } catch (e) { }
+  try { const s = await suspects(); add("Güçlü hile şüphesi", s.strong.length, "#supheli", true, s.flags.length ? `${s.flags.length} hesap işaretli` : ""); badge("nSus", s.strong.length + fakeN); } catch (e) { }
   $("todo").innerHTML = items.join("");
 }
 function badge(id, n) { $(id).hidden = !n; $(id).textContent = n > 99 ? "99+" : n; }
@@ -903,11 +930,20 @@ async function loadList() {
   try {
     let ps = await cards(Q(PL(), O(plKey, "desc"), L(200)));
     if (!$("plDev").checked) ps = ps.filter(realCh);
-    if (plKey === "usd") ps = ps.filter((p) => p.usd > 0);
+    if (plKey === "usd") {
+      // Kartın usd'si oyunun kendi sayımıdır (sahte alım da girer): sıralama gerçek mağaza alımına göre, imzasızlar ayrı yazılır
+      ps = ps.filter((p) => p.usd > 0);
+      const { rows } = await purchasesAll().catch(() => ({ rows: [] }));
+      const realBy = new Map(), fakeBy = new Map();
+      rows.forEach((r) => { const m = realBuy(r) ? realBy : fakeBuy(r) ? fakeBy : null; if (m) m.set(r._inst, (m.get(r._inst) || 0) + Number(r.usd || 0)); });
+      ps.forEach((p) => { p._real = realBy.get(p.id) || 0; p._fakeUsd = fakeBy.get(p.id) || 0; });
+      ps.sort((a, b) => b._real - a._real || a._fakeUsd - b._fakeUsd);
+    }
     if (plKey === "wallFails") ps = ps.filter((p) => p.wallFails >= 5);
     ps = ps.slice(0, 100);
     const v = { playSec: (p) => [dur(p.playSec), `${p.days} gün · ${p.sessions} oturum`], last: (p) => [ago(p.last), dur(p.playSec)],
-      first: (p) => [dateOnly(p.first), ago(p.last)], usd: (p) => [usd(p.usd), `${p.purchases} alım${p.vip ? " · VIP" : ""}`],
+      first: (p) => [dateOnly(p.first), ago(p.last)], usd: (p) => (p._fakeUsd && !p._real ? ["sahte", `${usd(p._fakeUsd)} imzasız alım · gelire sayılmaz`] : !p._real ? ["test", `${p.purchases} test alımı · gelire sayılmaz`]
+        : [usd(p._real), `${p.purchases} alım${p.vip ? " · VIP" : ""}${p._fakeUsd ? ` · ${usd(p._fakeUsd)} imzasız` : ""}`]),
       wallFails: (p) => [p.wallAt + " ×" + p.wallFails, "ilerlemeden ölüm"] }[plKey];
     box.innerHTML = ps.map((p, i) => { const [a, b] = v(p); return playerRow(p, esc(a), esc(b), i + 1); }).join("") || `<div class="muted">Bu listede kimse yok.</div>`;
     $("plNote").textContent = { playSec: "Toplam oynama süresi (kurulumdan beri).", last: "Kartın son güncellendiği an: oyun açıkken en sık 3 dakikada bir.", first: "Kurulum tarihi.", usd: "Kartta yazan toplam (mağaza kesintisi öncesi, yaklaşık). Ayrıntı oyuncu sayfasında.", wallFails: "5+ kez ölüp ilerleyemeyenler; yanında takıldığı bölüm." }[plKey]
@@ -990,8 +1026,24 @@ async function suspects() {
   const flagged = new Set(flags.map((f) => f.id));
   return { strong: all.filter((p) => p.level === "strong" && !flagged.has(p.acct)), watch: all.filter((p) => p.level === "watch" && !flagged.has(p.acct)), flags, flagErr, any: all.length };
 }
+async function fakeBuyers() {
+  const { rows } = await purchasesAll();
+  const m = new Map();
+  rows.filter(fakeBuy).forEach((r) => { if (!m.has(r._inst)) m.set(r._inst, []); m.get(r._inst).push(r); });
+  return [...m.entries()].map(([inst, list]) => ({ inst, list, c: buyCard.get(inst) || null, last: Math.max(...list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
+}
 async function openSuspects() {
-  ["flagList", "strongList", "watchList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
+  ["flagList", "strongList", "watchList", "fakeList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
+  fakeBuyers().then((fb) => {
+    $("fakeList").innerHTML = fb.map((x) => {
+      const c = x.c || {}, name = pname(c.nick, c.sid || x.inst.slice(0, 8));
+      const prods = count(x.list, (r) => prodName(r.p)).map(([k, v]) => (v > 1 ? `${k} ×${v}` : k)).join(", ");
+      const why = [...new Set(x.list.map((r) => r._fake))].join(", ");
+      const val = usd(x.list.reduce((s2, r) => s2 + Number(r.usd || 0), 0));
+      return `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(c.sid || x.inst)}" style="color:inherit">${esc(name)}</a><div class="meta">${esc([CH[c.channel] || c.channel, c.sid, prods, why, when(x.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${x.list.length} alım<small>${esc(val)} değerinde</small>${c.acct ? `<br><button class="small danger" data-flag="${esc(c.acct)}" data-sid="${esc(c.sid || "")}" data-name="${esc(name)}" data-level="satin">İşaretle</button>` : ""}</span></div>`;
+    }).join("") || `<div class="muted">Yok: bütün mağaza alımlarının imzası tutuyor.</div>`;
+    document.querySelectorAll("#fakeList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, "satin")) openSuspects(); }));
+  }, (e) => { $("fakeList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
   try {
     const s = await suspects();
     badge("nSus", s.strong.length);
@@ -1310,7 +1362,7 @@ async function openPlayer(id) {
     }
     // Satın almalar
     const bl = (Array.isArray(buys) ? buys : []).sort((a, b) => ts(b.at || b.bought) - ts(a.at || a.bought));
-    html += `<div class="card"><h2>Satın almalar</h2>${bl.length ? `<div class="scroll"><table><thead><tr><th>Ne zaman</th><th>Ürün</th><th>Fiyat</th><th></th></tr></thead><tbody>${bl.map((r) => `<tr><td>${esc(when(r.bought || r.at))}</td><td title="${esc(r.p)}">${esc(prodName(r.p))}</td><td>${esc(r.price || usd(r.usd))}</td><td>${r.src === "revoked" || String(r.id).endsWith("-r") ? `<span class="chip bad">iade</span>` : ""}${testDevs.has(r._inst) ? `<span class="chip">senin testin · gelire sayılmaz</span>` : r.env === "Sandbox" || r.env === "Xcode" ? `<span class="chip">deneme · gelire sayılmaz</span>` : r._chan && !STORE.includes(r._chan) ? `<span class="chip">test · gelire sayılmaz</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">Kayıtlı satın alma yok.</div>`}${list.length && window.KLHile && KLHile.verifyReceipt ? `<div id="rcptBox" class="note">Satın alma kanıtı denetleniyor…</div>` : ""}${list.length ? `<div class="bar-row" style="margin-top:8px"><button class="small" id="testDev">${list.some((x) => testDevs.has(x.id)) ? "Test cihazı işaretini kaldır" : "Bu benim test cihazım"}</button><span class="muted" style="font-size:12px">${list.some((x) => testDevs.has(x.id)) ? "Bu cihazın alımları gelire sayılmıyor." : "Kendi telefonunla mağaza sürümünde deneme alımı yaptıysan işaretle; alımları gelire girmez."}</span></div>` : ""}</div>`;
+    html += `<div class="card"><h2>Satın almalar</h2>${bl.length ? `<div class="scroll"><table><thead><tr><th>Ne zaman</th><th>Ürün</th><th>Fiyat</th><th></th></tr></thead><tbody>${bl.map((r) => `<tr><td>${esc(when(r.bought || r.at))}</td><td title="${esc(r.p)}">${esc(prodName(r.p))}</td><td>${esc(r.price || usd(r.usd))}</td><td><span class="pf" data-k="${esc(r._inst + "|" + String(r.tx || r.id).replace(/\//g, "_"))}" data-store="${STORE.includes(r._chan) && !testDevs.has(r._inst) ? 1 : 0}"></span>${r.src === "revoked" || String(r.id).endsWith("-r") ? `<span class="chip bad">iade</span>` : ""}${testDevs.has(r._inst) ? `<span class="chip">senin testin · gelire sayılmaz</span>` : r.env === "Sandbox" || r.env === "Xcode" ? `<span class="chip">deneme · gelire sayılmaz</span>` : r._chan && !STORE.includes(r._chan) ? `<span class="chip">test · gelire sayılmaz</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">Kayıtlı satın alma yok.</div>`}${list.length && window.KLHile && KLHile.verifyReceipt ? `<div id="rcptBox" class="note">Satın alma kanıtı denetleniyor…</div>` : ""}${list.length ? `<div class="bar-row" style="margin-top:8px"><button class="small" id="testDev">${list.some((x) => testDevs.has(x.id)) ? "Test cihazı işaretini kaldır" : "Bu benim test cihazım"}</button><span class="muted" style="font-size:12px">${list.some((x) => testDevs.has(x.id)) ? "Bu cihazın alımları gelire sayılmıyor." : "Kendi telefonunla mağaza sürümünde deneme alımı yaptıysan işaretle; alımları gelire girmez."}</span></div>` : ""}</div>`;
     // Şikayet, susturma, hile
     const rl = ok(reps) || [], cr = ok(chats) || [];
     const modActs = [];
@@ -1479,7 +1531,7 @@ function renderAnalytics() {
   const new24 = ps.filter((p) => now - p.first < DAY).length;
   // Satın almalar (gerçek / test), bu süzgeçteki oyunculara göre
   const buys = buysOf(ps);
-  const real = buys ? buys.filter(realBuy) : [], tests = buys ? buys.filter(testBuy) : [];
+  const real = buys ? buys.filter(realBuy) : [], tests = buys ? buys.filter(testBuy) : [], fakes = buys ? buys.filter(fakeBuy) : [];
   const sumUsd = (l) => l.reduce((s, r) => s + Number(r.usd || 0), 0);
   const revAll = sumUsd(real), rev7 = sumUsd(real.filter((r) => r._at >= now - 7 * DAY));
   const revByInst = new Map(); real.forEach((r) => revByInst.set(r._inst, (revByInst.get(r._inst) || 0) + Number(r.usd || 0)));
@@ -1630,7 +1682,8 @@ function renderAnalytics() {
       const fb1 = [...firstBuy.entries()].map(([id, t]) => Math.floor((t - (buyCard.get(id) || {}).first) / DAY)).filter((x) => x >= 0);
       const testBy = count(tests, (r) => r._test);
       take = `Gerçek gelir ${usd(revAll)}, son 7 günde ${usd(rev7)}${byStore.length > 1 ? ` (${byStore.map(([k, v]) => `${k} ${usd(v)}`).join(", ")})` : ""}. ${storeBuyers.length || payInst.size} kişi ödedi, mağaza oyuncularının ${iy(pct(storeBuyers.length, store.length))}.`
-        + (tests.length ? ` ${tests.length} test alımı (${usd(sumUsd(tests))}) sayılmadı.` : "");
+        + (tests.length ? ` ${tests.length} test alımı (${usd(sumUsd(tests))}) sayılmadı.` : "")
+        + (fakes.length ? ` <span class="st bad">${fakes.length} doğrulanamayan alım</span> (${new Set(fakes.map((r) => r._inst)).size} oyuncu, mağaza imzası yok) sayılmadı: Şüpheli'de.` : "");
       const byProd = new Map(); real.forEach((r) => { const o = byProd.get(r.p) || { n: 0, usd: 0 }; o.n++; o.usd += Number(r.usd || 0); byProd.set(r.p, o); });
       const byCountry = new Map(); real.forEach((r) => { const k = cName(r._region); byCountry.set(k, (byCountry.get(k) || 0) + Number(r.usd || 0)); });
       const days = Array(14).fill(0), start = new Date(new Date(now - 13 * DAY).toDateString()).getTime();
@@ -1644,7 +1697,7 @@ function renderAnalytics() {
         <dt>Ödeyen başı</dt><dd>${payInst.size ? usd(revAll / payInst.size) : "–"}</dd>
         <dt>Oyuncu başı</dt><dd>${store.length ? usd(revOf(store) / store.length) : "–"} <span class="muted">(mağaza oyuncuları)</span></dd>
         <dt>İlk alım</dt><dd>${fb1.length ? `kurulumun ${Math.round(median(fb1)) + 1}. gününde (ortanca)` : "–"}${firstDay.length ? ` · alımların ${iy(pct(firstDay.filter((x) => x === 0).length, firstDay.length))} ilk gün` : ""}</dd>
-        <dt>Sayılmayan</dt><dd>${tests.length ? `${tests.length} test alımı, ${usd(sumUsd(tests))}: ${testBy.map(([k, v]) => `${esc(k)} ${v}`).join(", ")}` : "test alımı yok"}${anBuyHow === "cards" ? "<br><span class='muted'>Toplu okuma kuralı yok: yalnız kartı olan ödeyenler.</span>" : ""}</dd></dl>`));
+        <dt>Sayılmayan</dt><dd>${tests.length ? `${tests.length} test alımı, ${usd(sumUsd(tests))}: ${testBy.map(([k, v]) => `${esc(k)} ${v}`).join(", ")}` : "test alımı yok"}${fakes.length ? `<br><a href="#supheli">${fakes.length} doğrulanamayan alım</a> (imzasız; sahte olabilir), ${usd(sumUsd(fakes))}` : ""}${anBuyHow === "cards" ? "<br><span class='muted'>Toplu okuma kuralı yok: yalnız kartı olan ödeyenler.</span>" : ""}</dd></dl>`));
       body.push(hbars("Ürüne göre", "Gerçek alımlar, dolar.", [...byProd.entries()].sort((a, b) => b[1].usd - a[1].usd).map(([k, o]) => [`${prodName(k)} ×${o.n}`, two(o.usd), `${k}: ${o.n} alım`]), { fmt: usd }));
       body.push(hbars("Ülkeye göre", "Gerçek alımlar, oyuncunun bölge ayarına göre, dolar.", [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, two(v)]), { fmt: usd }));
       body.push(columns("Son 14 gün", "Günlük gerçek gelir ($).", days.map(two), days.map((_, i) => new Date(start + i * DAY).toLocaleDateString("tr-TR", { day: "numeric" }))));
@@ -1652,7 +1705,7 @@ function renderAnalytics() {
     body.push(hbars("Ödeme hunisi", "Mağaza oyuncuları: mağazayı açan, teklife bakan, satın almaya basan, alan. 'Bastı ama almadı' = fiyat ya da vazgeçme.", [
       ["Mağazayı açtı", store.filter((p) => p.shopOpens > 0).length], ["Teklif gördü", store.filter((p) => p.offerViews > 0).length],
       ["Satın almaya bastı", store.filter((p) => p.buyStarts > 0).length], ["Bastı ama almadı", startedNoBuy],
-      ["Satın aldı", payers.length], ["Kral Ayrıcalığı açık", store.filter((p) => p.vip).length]], { pct: true, total: store.length }));
+      ["Satın aldı", payers.filter((p) => !fakes.some((r) => r._inst === p.id) || real.some((r) => r._inst === p.id)).length], ["Kral Ayrıcalığı açık", store.filter((p) => p.vip).length]], { pct: true, total: store.length }));
     body.push(hbars("Reklamlar", `Ödüllü reklam, kurulumdan beri toplam; oyuncu başı ${(ads / Math.max(1, ps.length)).toFixed(1).replace(".", ",")}. Reklam geliri AdMob'da, burada yok.`, [
       ["İzlendi", ads], ["Yarıda kaldı", ps.reduce((s, p) => s + p.adsSkipped, 0)],
       ["Reklam yoktu", ps.reduce((s, p) => s + p.adsMissing, 0)], ["Geçiş reklamı", ps.reduce((s, p) => s + p.interstitials, 0)]]));

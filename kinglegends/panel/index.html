@@ -280,9 +280,10 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
   <section class="view" id="v-supheli" hidden>
     <div class="card">
       <h2>Hile şüphesi</h2>
-      <div class="sub">İzler Hile Kalkanı'ndan gelir: kaydı oyunun dışında değiştirmek, saati ileri almak. İmzasız satın alma yalnız bilgidir, oyuncunun sayfasında yazar. <b>Çok oynamak, oto av ve ikinci hesap hiçbir zaman şüphe sayılmaz.</b> Yasak otomatik değil: işaretli hesap kendi oyununu oynar, yalnız pazara, sıralamalara ve klan bağışına yazamaz. İşareti yalnız sen koyarsın ve kaldırırsın.</div>
+      <div class="sub">İzler Hile Kalkanı'ndan gelir: kaydı oyunun dışında değiştirmek, saati ileri almak. İmzasız satın alma yalnız bilgidir, oyuncunun sayfasında yazar. <b>Çok oynamak, oto av ve ikinci hesap hiçbir zaman şüphe sayılmaz.</b> Yasak otomatik değil: işaretli hesap kendi oyununu oynar, yalnız pazara, sıralamalara ve klan bağışına yazamaz. İşareti yalnız sen koyarsın ve kaldırırsın. İşaret oyun kaydına da bağlanır; oyuncu aynı kayıtla yeni hesap açarsa (1.1.9'dan itibaren) onunla gelir.</div>
     </div>
     <div class="card"><h2>İşaretli hesaplar</h2><div id="flagList" class="list"></div><div class="note" id="flagNote"></div></div>
+    <div class="card"><h2>İşaretli kaydın başka hesabı</h2><div class="sub">İşaretlediğin oyun kaydıyla (aynı Destek Kimliği) açılmış, henüz işaretli olmayan hesaplar. Oyuncu hesabını silip yenisini açınca burada çıkar. 1.1.9'dan eski sürümlerin hesabı çoğu zaman bilinmez.</div><div id="sameList" class="list"></div></div>
     <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın; işaretlediğin buradan çıkar, "İşaretli hesaplar"da durur.</div><div id="fakeList" class="list"></div></div>
     <div class="card"><h2>Yasaklı kayıtlar</h2><div class="sub">Sert yasak: bu Destek Kimliklerinin kaydı 1.1.9'dan itibaren oyunda hiç açılmaz. Yumuşak olan işarettir (yukarıda): oyuncu oynamaya devam eder. Yasak ve kaldırma oyuncunun sayfasında. Hiçbir sayıma girmezler.</div><div id="banList" class="list"></div></div>
     <div class="card"><h2>Olağanüstü elmas</h2><div class="sub">200.000'den çok elması olan kayıtlar (en büyük paket 6.500 elmas). Bu kadar elmas oynayarak ya da satın alarak olmaz; çoğunlukla bellek hilesidir. Çok <b>altın</b> burada iz sayılmaz.</div><div id="gemList" class="list"></div></div>
@@ -670,12 +671,13 @@ function mergeCards(list) {
   return m;
 }
 let bans = new Map(), bansAt = 0;   // Destek Kimliği → yasak belgesi (yalnız açık olanlar)
+let softs = new Map();   // Destek Kimliği → yumuşak işareti kayda da bağlı belgeler (bans.soft; 1.1.9+ flagFollowSave)
 let marks = new Map(), markSid = new Set();   // işaretli hesaplar (flags, açık olanlar) ve işaret konurken yazılan Destek Kimlikleri
 const cheater = (p) => bans.has(p.sid) || markSid.has(p.sid) || marks.has(acctOf(p));
 async function loadBans() {
   if (Date.now() - bansAt < 60000) return bans;
-  try { bans = new Map((await docs(col("bans"))).filter((b) => b.on).map((b) => [b.id, b])); bansAt = Date.now(); } catch (e) { }
-  try { const fl = (await docs(col("flags"))).filter((f) => f.on); marks = new Map(fl.map((f) => [f.id, f])); markSid = new Set(fl.map((f) => f.sid).filter(Boolean)); } catch (e) { }
+  try { const all = await docs(col("bans")); bans = new Map(all.filter((b) => b.on).map((b) => [b.id, b])); softs = new Map(all.filter((b) => b.soft).map((b) => [b.id, b])); bansAt = Date.now(); } catch (e) { }
+  try { const fl = (await docs(col("flags"))).filter((f) => f.on); marks = new Map(fl.map((f) => [f.id, f])); markSid = new Set([...fl.map((f) => f.sid), ...softs.keys()].filter(Boolean)); } catch (e) { }
   return bans;
 }
 function clean(list) {
@@ -763,6 +765,23 @@ async function flagWrite(acct, on, why, note, sid) {
   else await F().updateDoc(r, { on: false, by, at: F().serverTimestamp(), log: F().arrayUnion(entry) });
   bansAt = 0;   // sayımlar ve listeler yeni işareti hemen görsün
 }
+// İşaret kayda da bağlanır (bans/{Destek Kimliği}.soft; oyun 1.1.9+ rc flagFollowSave ile okur): oyuncu hesabını silip aynı kayıtla
+// yeni hesap açınca işaret onunla gelir. Oyunu kilitlemez (on'a dokunulmaz). Kaldırınca oyunun kendi taşıdığı işaretler de (by:"oyun")
+// kalkar. "ok": yazıldı, "": kimlik yok, "red": yayındaki kural soft alanını henüz tanımıyor (1.1.9 kuralı).
+const SID_RE = /^KL-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+async function softWrite(sid, on, why) {
+  if (!SID_RE.test(sid || "")) return "";
+  const old = await one("bans", sid);
+  if (!on && !(old && old.soft)) return "";
+  const by = myEmail(), w = on ? why || "diger" : old.why || "diger", hard = !!(old && old.on);
+  try {
+    await F().setDoc(ref("bans", sid), { on: hard, soft: on, why: hard ? old.why : w, at: F().serverTimestamp(), log: F().arrayUnion({ on: hard, soft: on, why: w, at: F().Timestamp.now() }) }, { merge: true });
+  } catch (e) { if (String(e && (e.code || e.message)).includes("permission")) return "red"; throw e; }
+  if (!on) for (const f of (await docs(Q(col("flags"), W("sid", "==", sid)))).filter((x) => x.on && x.by === "oyun"))
+    await F().updateDoc(ref("flags", f.id), { on: false, by, at: F().serverTimestamp(), log: F().arrayUnion({ on: false, why: f.why || "diger", note: "Kaydın işareti kaldırıldı", by, at: F().Timestamp.now() }) });
+  bansAt = 0;
+  return "ok";
+}
 async function askFlag(acct, sid, name, level) {
   if (!acct) { toast("Bu oyuncunun hesabı bilinmiyor; işaret hesaba konur."); return false; }
   const warn = level === "watch" || level === "apk" ? "<p class='err'>Tek iz var; çoğu zaman masumdur. Emin değilsen işaretleme, izlemede kalsın.</p>"
@@ -770,7 +789,11 @@ async function askFlag(acct, sid, name, level) {
   const r = await ask(`<b>${esc(name)}</b> işaretlensin mi?<p class="muted">Kendi oyununu oynamaya devam eder; pazara, sıralamalara ve klan bağışına yazamaz. Oyunda nazik bir uyarı ve "İtiraz et" görür. İstediğin an kaldırırsın.</p>${warn}Neden:`, "İşaretle",
     { choices: level === "none" || level === "apk" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : level === "satin" ? [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : level === "apk" ? "Not (ör. başka imzalı APK)" : "Not (isteğe bağlı)" });
   if (!r) return false;
-  try { await flagWrite(acct, true, r.choice, r.text, sid); toast("İşaretlendi."); return true; } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
+  try {
+    await flagWrite(acct, true, r.choice, r.text, sid);
+    const s = await softWrite(sid, true, r.choice).catch(() => "red");
+    toast(s === "ok" ? "İşaretlendi, kayda da bağlandı." : "İşaretlendi (yalnız bu hesap)."); return true;
+  } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
 // Kayıt yasağı (bans/{Destek Kimliği}, BanGuard 1.1.9+): oyun o kaydı açmaz, oyuncu "Bize yaz"la itiraz eder. Berkay 21 Aralık:
 // Apple oyuncusu ve hesapla girmiş oyuncu yasaklanmaz (sahte alımı kanıtlı olanlar kendi kararıyla). O yüzden uyarı yazılır.
@@ -785,9 +808,15 @@ async function askBan(sid, name, on, o) {
   } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
 async function askUnflag(acct, name) {
-  const r = await ask(`<b>${esc(name)}</b> için işaret kaldırılsın mı?<p class="muted">Pazar, sıralama ve klan bağışı yeniden açılır. Kayıt defterinde kalır.</p>`, "İşareti kaldır", { input: "Not (isteğe bağlı): ör. itirazı haklı" });
+  const r = await ask(`<b>${esc(name)}</b> için işaret kaldırılsın mı?<p class="muted">Pazar, sıralama ve klan bağışı yeniden açılır; kayda bağlı işaret de kalkar. Kayıt defterinde kalır.</p>`, "İşareti kaldır", { input: "Not (isteğe bağlı): ör. itirazı haklı" });
   if (!r) return false;
-  try { await flagWrite(acct, false, "diger", r.text); toast("İşaret kaldırıldı."); return true; } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
+  try {
+    const f = await one("flags", acct);
+    await flagWrite(acct, false, "diger", r.text);
+    // Kaydın işareti kalkmazsa oyun hesabı kapalı saymaya devam eder: söyle, sessizce geçme
+    if ((await softWrite(f && f.sid, false)) === "red") { toast("Hesabın işareti kalktı ama kaydınki kalkmadı; yeniden dene."); return true; }
+    toast("İşaret kaldırıldı."); return true;
+  } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
 
 // ============================================================================ Bugün
@@ -1142,6 +1171,18 @@ async function gemOdd() {
   const [ps] = await Promise.all([cards(Q(PL(), W("gems", ">=", GEM_ODD), L(300))), loadBans(), loadTestDevs(), purchasesAll().catch(() => null)]);
   return clean(ps.filter(realCh)).sort((a, b) => b.gems - a.gems);
 }
+// İşaretli kayıtla (aynı Destek Kimliği) oynayan ama işaretli olmayan hesaplar: hesabını silip yenisini açan oyuncu (Evertex, 22 Aralık).
+// Panelin işaretini kaldırdığı hesap (flags on:false) yeniden sorulmaz.
+async function sameSave() {
+  const [fl] = await Promise.all([docs(col("flags")), loadBans(), loadTestDevs(), purchasesAll().catch(() => null)]);
+  const seen = new Set(fl.map((f) => f.id)), why = new Map(fl.filter((f) => f.on && f.sid).map((f) => [f.sid, f.why]));
+  const sids = [...markSid].filter((s) => SID_RE.test(s)), parts = [];
+  for (let i = 0; i < sids.length; i += 30) parts.push(sids.slice(i, i + 30));
+  const ps = (await Promise.all(parts.map((x) => cards(Q(PL(), W("sid", "in", x)))))).flat();
+  const m = new Map();
+  ps.filter((p) => !testDevs.has(p.id)).sort((a, b) => b.last - a.last).forEach((p) => { const a = acctOf(p); if (a && !seen.has(a) && !m.has(a)) m.set(a, { p, acct: a, why: why.get(p.sid) || (softs.get(p.sid) || {}).why || "diger" }); });
+  return [...m.values()];
+}
 async function fakeBuyers() {
   const [{ rows }] = await Promise.all([purchasesAll(), loadBans()]);
   const m = new Map();
@@ -1177,7 +1218,11 @@ async function openSuspects() {
       return liRow(plink(b.id), esc(names.join(", ") || b.id), esc([...new Set(list.map(place))].filter(Boolean).slice(0, 2).concat([b.id, WHY[b.why] || b.why, list.length > 1 ? list.length + " kurulum" : "", when(b.at)]).filter(Boolean).join(" · ")), "", "");
     }).join("") || `<div class="muted">Yasaklı kayıt yok.</div>`;
   });
-  ["flagList", "strongList", "watchList", "fakeList", "certList", "gemList", "banList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
+  sameSave().then((l) => {
+    $("sameList").innerHTML = l.map(({ p, acct, why }) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(acct)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc([place(p), p.sid, model(p.model), "kaydın işareti: " + (WHY[why] || why), ago(p.last)].filter(Boolean).join(" · "))}</div></span><span class="val"><button class="small danger" data-flag="${esc(acct)}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="${why === "satin" ? "satin" : "strong"}">İşaretle</button></span></div>`).join("") || `<div class="muted">Yok.</div>`;
+    document.querySelectorAll("#sameList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, b.dataset.level)) openSuspects(); }));
+  }, (e) => { $("sameList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
+  ["flagList", "sameList", "strongList", "watchList", "fakeList", "certList", "gemList", "banList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
   fakeBuyers().then((fb) => {
     $("fakeList").innerHTML = fb.map((x) => {
       const c = x.c || {}, name = pname(c.nick, c.sid || x.inst.slice(0, 8)), acct = x.accts[0] || "";
@@ -1193,7 +1238,7 @@ async function openSuspects() {
     badge("nSus", s.strong.length);
     const cardOf = (f) => [...buyCard.values()].filter((c) => (f.sid && c.sid === f.sid) || acctOf(c) === f.id).sort((a, b) => b.last - a.last)[0];
     const fakes = new Map(); if (buyCache) buyCache.rows.filter(fakeBuy).forEach((r) => { const a = instAcct.get(r._inst); if (a) fakes.set(a, (fakes.get(a) || 0) + 1); });
-    $("flagList").innerHTML = s.flags.map((f) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(f.id)}" style="color:inherit">${esc(f.sid || f.id)}</a><div class="meta">${[place(cardOf(f)), fakes.get(f.id) && fakes.get(f.id) + " sahte alım"].filter(Boolean).map((x) => esc(x) + " · ").join("")}${esc(WHY[f.why] || f.why)}${f.note ? " · " + esc(f.note) : ""} · ${esc(when(f.at))} · ${esc(f.by || "")}</div></span><span class="val"><button class="small danger" data-unflag="${esc(f.id)}" data-name="${esc(f.sid || f.id)}">Kaldır</button></span></div>`).join("")
+    $("flagList").innerHTML = s.flags.map((f) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(f.id)}" style="color:inherit">${esc(f.sid || f.id)}</a><div class="meta">${[place(cardOf(f)), fakes.get(f.id) && fakes.get(f.id) + " sahte alım"].filter(Boolean).map((x) => esc(x) + " · ").join("")}${esc(WHY[f.why] || f.why)}${f.note ? " · " + esc(f.note) : ""} · ${esc(when(f.at))} · ${esc(f.by === "oyun" ? "aynı kayıtla yeni hesap, oyun taşıdı" : f.by || "")}${softs.has(f.sid) ? " · kayda bağlı" : ""}</div></span><span class="val"><button class="small danger" data-unflag="${esc(f.id)}" data-name="${esc(f.sid || f.id)}">Kaldır</button></span></div>`).join("")
       || `<div class="muted">İşaretli hesap yok.</div>`;
     $("flagNote").textContent = s.flagErr ? "İşaretler okunamadı: " + errText(s.flagErr) + ". Hile Kalkanı'nın kuralı yayınlanınca dolar." : "";
     const sus = (p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc(marksText(p))} · ${esc(p.sid)} · ${esc(ago(p.last))}</div></span><span class="val">${acctOf(p) ? `<button class="small danger" data-flag="${esc(acctOf(p))}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="${p.level}">İşaretle</button>` : `<small>hesabı bilinmiyor</small>`}</span></div>`;

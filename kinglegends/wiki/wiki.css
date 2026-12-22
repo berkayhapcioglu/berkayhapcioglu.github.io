@@ -32,6 +32,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--soft);font-weight:600}
 td:first-child{white-space:nowrap;font-weight:600}
+@media (max-width:520px){table{font-size:14px}th,td{padding:6px 5px;hyphens:auto;overflow-wrap:break-word}td:first-child{white-space:normal;min-width:3.4em}}
 .r0{color:#6f6f6f}.r1{color:#2f7fd0}.r2{color:#8a3fd0}.r3{color:#d08a1f}.r4{color:#c0302a}
 footer{text-align:center;color:#bba9cc;font-size:13px;padding:18px 12px 30px}
 footer a{color:#e8d6ff}

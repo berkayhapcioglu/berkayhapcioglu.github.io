@@ -65,3 +65,6 @@ tr.t1 td.n{color:#d08a1f}tr.t2 td.n{color:#8a8a8a}tr.t3 td.n{color:#a5582c}
 td small{color:var(--soft)}
 footer{text-align:center;color:#bba9cc;font-size:13px;padding:18px 12px 30px}
 footer a{color:#e8d6ff}
+
+/* Bağlantıyla gelinen sürüm başlığı yapışkan üst çubuğun altında kalmasın */
+.ver { scroll-margin-top: 110px; }

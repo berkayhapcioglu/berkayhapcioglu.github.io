@@ -283,8 +283,8 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
       <div class="sub">İzler Hile Kalkanı'ndan gelir: kaydı oyunun dışında değiştirmek, saati ileri almak. İmzasız satın alma yalnız bilgidir, oyuncunun sayfasında yazar. <b>Çok oynamak, oto av ve ikinci hesap hiçbir zaman şüphe sayılmaz.</b> Yasak otomatik değil: işaretli hesap kendi oyununu oynar, yalnız pazara, sıralamalara ve klan bağışına yazamaz. İşareti yalnız sen koyarsın ve kaldırırsın.</div>
     </div>
     <div class="card"><h2>İşaretli hesaplar</h2><div id="flagList" class="list"></div><div class="note" id="flagNote"></div></div>
-    <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın.</div><div id="fakeList" class="list"></div></div>
-    <div class="card"><h2>Yasaklı kayıtlar</h2><div class="sub">Bu Destek Kimliklerinin kaydı 1.1.9'dan itibaren oyunda açılmaz. Yasak ve kaldırma oyuncunun sayfasında. Hiçbir sayıma girmezler.</div><div id="banList" class="list"></div></div>
+    <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın; işaretlediğin buradan çıkar, "İşaretli hesaplar"da durur.</div><div id="fakeList" class="list"></div></div>
+    <div class="card"><h2>Yasaklı kayıtlar</h2><div class="sub">Sert yasak: bu Destek Kimliklerinin kaydı 1.1.9'dan itibaren oyunda hiç açılmaz. Yumuşak olan işarettir (yukarıda): oyuncu oynamaya devam eder. Yasak ve kaldırma oyuncunun sayfasında. Hiçbir sayıma girmezler.</div><div id="banList" class="list"></div></div>
     <div class="card"><h2>Olağanüstü elmas</h2><div class="sub">200.000'den çok elması olan kayıtlar (en büyük paket 6.500 elmas). Bu kadar elmas oynayarak ya da satın alarak olmaz; çoğunlukla bellek hilesidir. Çok <b>altın</b> burada iz sayılmaz.</div><div id="gemList" class="list"></div></div>
     <div class="card"><h2>Başka imzalı APK</h2><div class="sub">Google Play sürümü olduğunu söyleyen ama Play'in imzasını taşımayan kopyalar (1.1.8'den itibaren). Çoğunlukla değiştirilip yeniden imzalanmış APK'dır. Tek başına kanıt sayılmaz, oyuncunun sayfasına bak.</div><div id="certList" class="list"></div></div>
     <div class="card"><h2>Güçlü şüphe</h2><div class="sub">Birden çok bağımsız iz: kayıt iki kez dışarıda değişmiş, ya da hem kayıt hem saat.</div><div id="strongList" class="list"></div></div>
@@ -337,7 +337,7 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
         <option value="testflight">Yalnız TestFlight</option>
         <option value="android">Yalnız Android test</option>
         <option value="real">Mağaza + test sürümleri</option>
-        <option value="all">Ham kartlar (geliştirici, yasaklı, tekrar kurulum dahil)</option>
+        <option value="all">Ham kartlar (geliştirici, hileci, tekrar kurulum dahil)</option>
         <option value="dev">Yalnız geliştirici</option>
       </select>
       <select id="range" title="Kurulum tarihi">
@@ -653,7 +653,7 @@ function norm(id, d) {
     tzId: d.tzId || "", src: d.src || "", gs: n("gs"), clan: d.clan == null ? null : !!d.clan, tries: d.tries || "", scr: d.scr || "", adPl: d.adPl || "", fps: n("fps"), lowMem: n("lowMem"), mode: d.mode || "" };
 }
 // Aynı oyuncunun tekrar kurulumları tek oyuncu sayılır (Destek Kimliği bulut kaydıyla geri gelir): ilk geliş en eskisinden, son
-// durum en yenisinden, sayaçlar toplanır. Yasaklı kayıtlar (bans) ve senin test cihazların sayılmaz.
+// durum en yenisinden, sayaçlar toplanır. İşaretli hesaplar (flags), yasaklı kayıtlar (bans) ve senin test cihazların sayılmaz.
 const SUM = ["sessions", "playSec", "runs", "wins", "deaths", "extracts", "quits", "revives", "revivesNo", "shopOpens", "offerViews", "buyStarts", "buyFails", "adsWatched", "adsSkipped", "adsMissing", "interstitials", "errors", "launches", "dirty", "saveFix", "lowMem"];
 const idsOf = (p) => p._ids || [p.id];
 function mergeCards(list) {
@@ -670,15 +670,18 @@ function mergeCards(list) {
   return m;
 }
 let bans = new Map(), bansAt = 0;   // Destek Kimliği → yasak belgesi (yalnız açık olanlar)
+let marks = new Map(), markSid = new Set();   // işaretli hesaplar (flags, açık olanlar) ve işaret konurken yazılan Destek Kimlikleri
+const cheater = (p) => bans.has(p.sid) || markSid.has(p.sid) || marks.has(acctOf(p));
 async function loadBans() {
   if (Date.now() - bansAt < 60000) return bans;
   try { bans = new Map((await docs(col("bans"))).filter((b) => b.on).map((b) => [b.id, b])); bansAt = Date.now(); } catch (e) { }
+  try { const fl = (await docs(col("flags"))).filter((f) => f.on); marks = new Map(fl.map((f) => [f.id, f])); markSid = new Set(fl.map((f) => f.sid).filter(Boolean)); } catch (e) { }
   return bans;
 }
 function clean(list) {
   const groups = new Map(), out = []; let banned = 0, test = 0;
   list.forEach((p) => {
-    if (bans.has(p.sid)) { banned++; return; }
+    if (cheater(p)) { banned++; return; }
     if (testDevs.has(p.id)) { test++; return; }
     const k = p.sid ? p.channel + "|" + p.sid : p.id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p);
   });
@@ -758,6 +761,7 @@ async function flagWrite(acct, on, why, note, sid) {
   const r = ref("flags", acct);
   if (on) await F().setDoc(r, { on: true, why: entry.why, note: entry.note, sid: String(sid || "").slice(0, 40), by, at: F().serverTimestamp(), log: F().arrayUnion(entry) }, { merge: true });
   else await F().updateDoc(r, { on: false, by, at: F().serverTimestamp(), log: F().arrayUnion(entry) });
+  bansAt = 0;   // sayımlar ve listeler yeni işareti hemen görsün
 }
 async function askFlag(acct, sid, name, level) {
   if (!acct) { toast("Bu oyuncunun hesabı bilinmiyor; işaret hesaba konur."); return false; }
@@ -772,7 +776,7 @@ async function askFlag(acct, sid, name, level) {
 // Apple oyuncusu ve hesapla girmiş oyuncu yasaklanmaz (sahte alımı kanıtlı olanlar kendi kararıyla). O yüzden uyarı yazılır.
 async function askBan(sid, name, on, o) {
   const warn = on ? [o.apple && "Bu bir Apple oyuncusu.", o.acct && "Bu oyuncu hesapla giriş yapmış."].filter(Boolean).join(" ") : "";
-  const r = await ask(on ? `<b>${esc(name)}</b> (${esc(sid)}) kaydı yasaklansın mı?<p class="muted">1.1.9 ve sonrasında oyun bu kayıtla hiç açılmaz; oyuncu "Bize yaz"la itiraz edebilir. İstediğin an kaldırırsın.</p>${warn ? `<p class="err">${warn} Böyle oyuncuları yasaklamama kuralın var; yalnız sahte alımı kanıtlıysa devam et.</p>` : ""}Neden:`
+  const r = await ask(on ? `<b>${esc(name)}</b> (${esc(sid)}) kaydı yasaklansın mı?<p class="err">Bu sert yasak: 1.1.9 ve sonrasında oyun bu kayıtla hiç açılmaz. Oynamaya devam etsin istiyorsan "İşaretle"yi kullan.</p><p class="muted">Oyuncu "Bize yaz"la itiraz edebilir. İstediğin an kaldırırsın.</p>${warn ? `<p class="err">${warn} Böyle oyuncuları yasaklamama kuralın var; yalnız sahte alımı kanıtlıysa devam et.</p>` : ""}Neden:`
     : `<b>${esc(name)}</b> (${esc(sid)}) için kayıt yasağı kaldırılsın mı?`, on ? "Yasakla" : "Yasağı kaldır", on ? { choices: [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] } : {});
   if (!r) return false;
   try {
@@ -933,7 +937,7 @@ async function openToday() {
     ].join("");
     $("actChart").innerHTML = activeChart([...new Map([...r1, ...a7].map((p) => [p.id, p])).values()], 14);
     $("newChart").innerHTML = newPlayersChart(r1, 14, "Yeni oyuncular, son 14 gün", "Oyunu ilk açtığı güne göre. Sütuna dokun: o günün sayısı.");
-    $("todayNote").textContent = "Sayılar yalnız App Store ve Google Play oyuncuları. Test sürümleri, yasaklı kayıtlar ve senin test cihazların sayılmaz; oyunu silip yeniden kuran tek oyuncudur. 'Oyun verisi paylaş'ı kapatanlar görünmez. Renk ancak 20 oyuncudan sonra.";
+    $("todayNote").textContent = "Sayılar yalnız App Store ve Google Play oyuncuları. Test sürümleri, işaretli ya da yasaklı hesaplar ve senin test cihazların sayılmaz; oyunu silip yeniden kuran tek oyuncudur. 'Oyun verisi paylaş'ı kapatanlar görünmez. Renk ancak 20 oyuncudan sonra.";
   } catch (e) {
     const denied = String(e && (e.code || e.message) || e).includes("permission");
     $("todaySum").innerHTML = `<div class="err">${denied ? `Bu Google hesabının (${esc(myEmail())}) panelde okuma izni yok. Çıkış yapıp yönetici hesabınla gir.` : "Okunamadı: " + esc(errText(e))}</div>`;
@@ -1143,7 +1147,7 @@ async function fakeBuyers() {
   const m = new Map();
   rows.filter(fakeBuy).forEach((r) => { const k = (buyCard.get(r._inst) || {}).sid || r._inst; if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
   return [...m.values()].map((list) => { const insts = [...new Set(list.map((r) => r._inst))], cs = insts.map((i) => buyCard.get(i)).filter(Boolean).sort((a, b) => b.last - a.last); return { inst: insts[0], insts, list, c: cs[0] || null, accts: [...new Set(insts.map((i) => acctOf(buyCard.get(i), i)).filter(Boolean))] }; })
-    .filter((x) => !(x.c && bans.has(x.c.sid))).map((x) => ({ ...x, last: Math.max(...x.list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
+    .filter((x) => !(x.c && cheater(x.c)) && !x.accts.some((a) => marks.has(a))).map((x) => ({ ...x, last: Math.max(...x.list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
 }
 // 1.1.8+ Android kartı: apkCert = APK imza sertifikasının SHA-256'sının ilk 16 hanesi. Play'den gelen her kopya Play imza anahtarını taşır.
 const PLAY_CERT = "ac690e180418a6d2", UPLOAD_CERT = "ebb0f9c39f05866f";
@@ -1181,13 +1185,15 @@ async function openSuspects() {
       const why = [...new Set(x.list.map((r) => r._fake))].join(", ");
       const val = usd(x.list.reduce((s2, r) => s2 + Number(r.usd || 0), 0));
       return `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(c.sid || x.inst)}" style="color:inherit">${esc(name)}</a><div class="meta">${esc([place(x.c), CH[c.channel] || c.channel, c.sid, prods, why, when(x.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${x.list.length} alım<small>${esc(val)} değerinde</small>${acct ? `<br><button class="small danger" data-flag="${esc(acct)}" data-sid="${esc(c.sid || "")}" data-name="${esc(name)}" data-level="satin">İşaretle</button>` : ""}</span></div>`;
-    }).join("") || `<div class="muted">Yok: bütün mağaza alımlarının imzası tutuyor.</div>`;
+    }).join("") || `<div class="muted">Bekleyen yok. İşaretli ya da yasaklı olanlar burada görünmez.</div>`;
     document.querySelectorAll("#fakeList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, "satin")) openSuspects(); }));
   }, (e) => { $("fakeList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
   try {
     const s = await suspects();
     badge("nSus", s.strong.length);
-    $("flagList").innerHTML = s.flags.map((f) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(f.id)}" style="color:inherit">${esc(f.sid || f.id)}</a><div class="meta">${esc(WHY[f.why] || f.why)}${f.note ? " · " + esc(f.note) : ""} · ${esc(when(f.at))} · ${esc(f.by || "")}</div></span><span class="val"><button class="small danger" data-unflag="${esc(f.id)}" data-name="${esc(f.sid || f.id)}">Kaldır</button></span></div>`).join("")
+    const cardOf = (f) => [...buyCard.values()].filter((c) => (f.sid && c.sid === f.sid) || acctOf(c) === f.id).sort((a, b) => b.last - a.last)[0];
+    const fakes = new Map(); if (buyCache) buyCache.rows.filter(fakeBuy).forEach((r) => { const a = instAcct.get(r._inst); if (a) fakes.set(a, (fakes.get(a) || 0) + 1); });
+    $("flagList").innerHTML = s.flags.map((f) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(f.id)}" style="color:inherit">${esc(f.sid || f.id)}</a><div class="meta">${[place(cardOf(f)), fakes.get(f.id) && fakes.get(f.id) + " sahte alım"].filter(Boolean).map((x) => esc(x) + " · ").join("")}${esc(WHY[f.why] || f.why)}${f.note ? " · " + esc(f.note) : ""} · ${esc(when(f.at))} · ${esc(f.by || "")}</div></span><span class="val"><button class="small danger" data-unflag="${esc(f.id)}" data-name="${esc(f.sid || f.id)}">Kaldır</button></span></div>`).join("")
       || `<div class="muted">İşaretli hesap yok.</div>`;
     $("flagNote").textContent = s.flagErr ? "İşaretler okunamadı: " + errText(s.flagErr) + ". Hile Kalkanı'nın kuralı yayınlanınca dolar." : "";
     const sus = (p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc(marksText(p))} · ${esc(p.sid)} · ${esc(ago(p.last))}</div></span><span class="val">${acctOf(p) ? `<button class="small danger" data-flag="${esc(acctOf(p))}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="${p.level}">İşaretle</button>` : `<small>hesabı bilinmiyor</small>`}</span></div>`;
@@ -1668,7 +1674,7 @@ function buysOf(ps) {
 
 function renderAnalytics() {
   const ps = filtered(), now = Date.now();
-  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart${anNote ? [anNote.merged && `${anNote.merged} tekrar kurulum birleştirildi`, anNote.banned && `${anNote.banned} yasaklı kurulum çıkarıldı`, anNote.test && `${anNote.test} test cihazın çıkarıldı`].filter(Boolean).map((x) => "; " + x).join("") : ""})` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
+  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart${anNote ? [anNote.merged && `${anNote.merged} tekrar kurulum birleştirildi`, anNote.banned && `${anNote.banned} hileci kurulumu çıkarıldı`, anNote.test && `${anNote.test} test cihazın çıkarıldı`].filter(Boolean).map((x) => "; " + x).join("") : ""})` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
   const ret = (d) => retention(ps, d);
   const [d1, d1n] = ret(1), [d3, d3n] = ret(3), [d7, d7n] = ret(7), [d30, d30n] = ret(30);
   const old1 = ps.filter((p) => p.first && now - p.first >= DAY), pass1 = old1.filter((p) => p.best >= 1).length;

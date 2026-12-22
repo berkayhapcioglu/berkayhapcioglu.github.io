@@ -174,6 +174,8 @@ details.sec > summary .h::before { content: "▸"; color: var(--ink3); font-size
 details.sec[open] > summary .h::before { transform: rotate(90deg); }
 .mini { width: 100%; font-size: 13px; }
 .mini td, .mini th { padding: 6px 5px; }
+.mini td:first-child { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 760px) { .card.w2 { grid-column: span 2; } }
 .mini small { font-size: 11px; margin-left: 1px; }
 #v-analiz > .bar-row select { flex: 1 1 150px; min-width: 0; }
 @media (max-width: 420px) { .mini .wide { display: none; } }
@@ -221,6 +223,7 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
     <div class="tiles" id="todayTiles"></div>
     <div class="grid">
       <div class="card" id="newChart"></div>
+      <div class="card" id="actChart"></div>
       <div class="card">
         <h2>Bakman gerekenler</h2>
         <div class="sub">Dokun, ilgili sekme açılır.</div>
@@ -281,6 +284,8 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
     </div>
     <div class="card"><h2>İşaretli hesaplar</h2><div id="flagList" class="list"></div><div class="note" id="flagNote"></div></div>
     <div class="card"><h2>Doğrulanamayan satın almalar</h2><div class="sub">Mağaza kanalından gelen ama App Store / Google Play imzası olmayan ya da imzası tutmayan alımlar. Gerçek alım her zaman imzalı gelir; bunlar çoğunlukla değiştirilmiş APK'nın bedava ürettiği sahte alımdır. Gelire sayılmaz. İşaretlemek senin kararın.</div><div id="fakeList" class="list"></div></div>
+    <div class="card"><h2>Yasaklı kayıtlar</h2><div class="sub">Bu Destek Kimliklerinin kaydı 1.1.9'dan itibaren oyunda açılmaz. Yasak ve kaldırma oyuncunun sayfasında. Hiçbir sayıma girmezler.</div><div id="banList" class="list"></div></div>
+    <div class="card"><h2>Olağanüstü elmas</h2><div class="sub">200.000'den çok elması olan kayıtlar (en büyük paket 6.500 elmas). Bu kadar elmas oynayarak ya da satın alarak olmaz; çoğunlukla bellek hilesidir. Çok <b>altın</b> burada iz sayılmaz.</div><div id="gemList" class="list"></div></div>
     <div class="card"><h2>Başka imzalı APK</h2><div class="sub">Google Play sürümü olduğunu söyleyen ama Play'in imzasını taşımayan kopyalar (1.1.8'den itibaren). Çoğunlukla değiştirilip yeniden imzalanmış APK'dır. Tek başına kanıt sayılmaz, oyuncunun sayfasına bak.</div><div id="certList" class="list"></div></div>
     <div class="card"><h2>Güçlü şüphe</h2><div class="sub">Birden çok bağımsız iz: kayıt iki kez dışarıda değişmiş, ya da hem kayıt hem saat.</div><div id="strongList" class="list"></div></div>
     <div class="card"><h2>İzlemede</h2><div class="sub">Tek iz. Çoğu zaman masum (telefon saati yanlış, eski sürüm). İşaretlemeden önce oyuncunun sayfasına bak.</div><div id="watchList" class="list"></div></div>
@@ -326,13 +331,13 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
   <section class="view" id="v-analiz" hidden>
     <div class="bar-row">
       <select id="channel" title="Hangi oyuncular">
-        <option value="real">Bütün oyuncular</option>
-        <option value="store">Mağazadan (App Store + Google Play)</option>
+        <option value="store">Mağaza oyuncuları (App Store + Google Play)</option>
         <option value="play">Yalnız Google Play</option>
         <option value="appstore">Yalnız App Store</option>
         <option value="testflight">Yalnız TestFlight</option>
         <option value="android">Yalnız Android test</option>
-        <option value="all">Hepsi (geliştirici dahil)</option>
+        <option value="real">Mağaza + test sürümleri</option>
+        <option value="all">Ham kartlar (geliştirici, yasaklı, tekrar kurulum dahil)</option>
         <option value="dev">Yalnız geliştirici</option>
       </select>
       <select id="range" title="Kurulum tarihi">
@@ -417,7 +422,30 @@ const COUNTRY = { TR: "Türkiye", DE: "Almanya", US: "ABD", GB: "Birleşik Krall
 // Listede olmayan ülke: tarayıcının Türkçe ülke adı (PK → Pakistan); o da yoksa kod
 let regionNames = null;
 try { regionNames = new Intl.DisplayNames(["tr"], { type: "region" }); } catch (e) { }
-function cName(k) { if (!k) return "?"; if (COUNTRY[k]) return COUNTRY[k]; try { return (regionNames && regionNames.of(k)) || k; } catch (e) { return k; } }
+function cName(k) { if (!k || k === "?") return "Bilinmiyor"; if (k[0] === "~") { const m = Number(k.slice(1)); return (TZ_AREA[m] ? TZ_AREA[m] + ", " : "Başka yer, ") + utcTxt(m); } if (COUNTRY[k]) return COUNTRY[k]; try { return (regionNames && regionNames.of(k)) || k; } catch (e) { return k; } }
+// Ülke: karttaki region telefonun dil/bölge ayarıdır, konum değildir. Android telefonların çoğu "İngilizce (ABD)" ya da "(BK)" gelir;
+// 22 Aralık'ta "ABD" görünenlerin yarısından fazlasının saati ABD'de hiç yoktu (Kenya, Hindistan, Bangladeş…). ABD ve BK yazıp saati
+// (kart tz, UTC'den dakika farkı) o ülkede olmayan oyuncu saatine göre sayılır. Saati tek ülkeyi gösteren (5:30 Hindistan) o ülkeye,
+// göstermeyen bölge adıyla ("~180") yazılır. Bölgesi başka ülke olan (TR, IN…) olduğu gibi kalır: o ayarı oyuncu seçmiştir.
+const HOME_TZ = { US: [-300, -360, -420, -480, -540, -600], GB: [0] }, HOME_TZ_SUMMER = { US: [-240], GB: [60] };
+const TZ_ONE = { 330: "IN", 345: "NP", 360: "BD", 300: "PK", 270: "AF", 390: "MM", 210: "IR" };
+const TZ_LANG = { "tr180": "TR", "ru180": "RU", "id420": "ID", "id480": "ID", "pt-180": "BR", "pt0": "PT", "ja540": "JP", "de60": "DE", "fr60": "FR", "it60": "IT", "es60": "ES" };
+const TZ_AREA = { 0: "Batı Afrika çevresi", 60: "Orta Avrupa / Batı Afrika", 120: "Doğu Avrupa / Güney Afrika", 180: "Orta Doğu / Doğu Afrika", 240: "Körfez / Kafkasya", 420: "Güneydoğu Asya", 480: "Filipinler / Malezya çevresi", 540: "Japonya / Kore", "-180": "Brezilya / Arjantin", "-240": "Karayipler / Güney Amerika" };
+// 1.1.9+ kart saat diliminin adını taşır (tzId "Africa/Nairobi"): ülke doğrudan bilinir (IANA zone.tab, kıta adı tek harf)
+const ZONES = new Map(), ZK = { f: "Africa/", a: "America/", s: "Asia/", e: "Europe/", t: "Atlantic/", i: "Indian/", p: "Pacific/", u: "Australia/", r: "Arctic/" };
+"AD=e:Andorra;AE=s:Dubai;AF=s:Kabul;AG=a:Antigua;AI=a:Anguilla;AL=e:Tirane;AM=s:Yerevan;AO=f:Luanda;AR=a:Argentina/Buenos_Aires,a:Argentina/Cordoba,a:Argentina/Salta,a:Argentina/Jujuy,a:Argentina/Tucuman,a:Argentina/Catamarca,a:Argentina/La_Rioja,a:Argentina/San_Juan,a:Argentina/Mendoza,a:Argentina/San_Luis,a:Argentina/Rio_Gallegos,a:Argentina/Ushuaia,a:Buenos_Aires;AS=p:Pago_Pago;AT=e:Vienna;AU=u:Lord_Howe,n:Macquarie,u:Hobart,u:Melbourne,u:Sydney,u:Broken_Hill,u:Brisbane,u:Lindeman,u:Adelaide,u:Darwin,u:Perth,u:Eucla;AW=a:Aruba;AX=e:Mariehamn;AZ=s:Baku;BA=e:Sarajevo;BB=a:Barbados;BD=s:Dhaka,s:Dacca;BE=e:Brussels;BF=f:Ouagadougou;BG=e:Sofia;BH=s:Bahrain;BI=f:Bujumbura;BJ=f:Porto-Novo;BL=a:St_Barthelemy;BM=t:Bermuda;BN=s:Brunei;BO=a:La_Paz;BQ=a:Kralendijk;BR=a:Noronha,a:Belem,a:Fortaleza,a:Recife,a:Araguaina,a:Maceio,a:Bahia,a:Sao_Paulo,a:Campo_Grande,a:Cuiaba,a:Santarem,a:Porto_Velho,a:Boa_Vista,a:Manaus,a:Eirunepe,a:Rio_Branco;BS=a:Nassau;BT=s:Thimphu;BW=f:Gaborone;BY=e:Minsk;BZ=a:Belize;CA=a:St_Johns,a:Halifax,a:Glace_Bay,a:Moncton,a:Goose_Bay,a:Blanc-Sablon,a:Toronto,a:Iqaluit,a:Atikokan,a:Winnipeg,a:Resolute,a:Rankin_Inlet,a:Regina,a:Swift_Current,a:Edmonton,a:Cambridge_Bay,a:Inuvik,a:Vancouver,a:Creston,a:Dawson_Creek,a:Fort_Nelson,a:Whitehorse,a:Dawson;CC=i:Cocos;CD=f:Kinshasa,f:Lubumbashi;CF=f:Bangui;CG=f:Brazzaville;CH=e:Zurich;CI=f:Abidjan;CK=p:Rarotonga;CL=a:Santiago,a:Coyhaique,a:Punta_Arenas,p:Easter;CM=f:Douala;CN=s:Shanghai,s:Urumqi,s:Chongqing;CO=a:Bogota;CR=a:Costa_Rica;CU=a:Havana;CV=t:Cape_Verde;CW=a:Curacao;CX=i:Christmas;CY=s:Nicosia,s:Famagusta;CZ=e:Prague;DE=e:Berlin,e:Busingen;DJ=f:Djibouti;DK=e:Copenhagen;DM=a:Dominica;DO=a:Santo_Domingo;DZ=f:Algiers;EC=a:Guayaquil,p:Galapagos;EE=e:Tallinn;EG=f:Cairo;EH=f:El_Aaiun;ER=f:Asmara,f:Asmera;ES=e:Madrid,f:Ceuta,t:Canary;ET=f:Addis_Ababa;FI=e:Helsinki;FJ=p:Fiji;FK=t:Stanley;FM=p:Chuuk,p:Pohnpei,p:Kosrae;FO=t:Faroe,t:Faeroe;FR=e:Paris;GA=f:Libreville;GB=e:London;GD=a:Grenada;GE=s:Tbilisi;GF=a:Cayenne;GG=e:Guernsey;GH=f:Accra;GI=e:Gibraltar;GL=a:Nuuk,a:Danmarkshavn,a:Scoresbysund,a:Thule,a:Godthab;GM=f:Banjul;GN=f:Conakry;GP=a:Guadeloupe;GQ=f:Malabo;GR=e:Athens;GS=t:South_Georgia;GT=a:Guatemala;GU=p:Guam;GW=f:Bissau;GY=a:Guyana;HK=s:Hong_Kong;HN=a:Tegucigalpa;HR=e:Zagreb;HT=a:Port-au-Prince;HU=e:Budapest;ID=s:Jakarta,s:Pontianak,s:Makassar,s:Jayapura;IE=e:Dublin;IL=s:Jerusalem;IM=e:Isle_of_Man;IN=s:Kolkata,s:Calcutta;IO=i:Chagos;IQ=s:Baghdad;IR=s:Tehran;IS=t:Reykjavik;IT=e:Rome;JE=e:Jersey;JM=a:Jamaica;JO=s:Amman;JP=s:Tokyo;KE=f:Nairobi;KG=s:Bishkek;KH=s:Phnom_Penh;KI=p:Tarawa,p:Kanton,p:Kiritimati;KM=i:Comoro;KN=a:St_Kitts;KP=s:Pyongyang;KR=s:Seoul;KW=s:Kuwait;KY=a:Cayman;KZ=s:Almaty,s:Qyzylorda,s:Qostanay,s:Aqtobe,s:Aqtau,s:Atyrau,s:Oral;LA=s:Vientiane;LB=s:Beirut;LC=a:St_Lucia;LI=e:Vaduz;LK=s:Colombo;LR=f:Monrovia;LS=f:Maseru;LT=e:Vilnius;LU=e:Luxembourg;LV=e:Riga;LY=f:Tripoli;MA=f:Casablanca;MC=e:Monaco;MD=e:Chisinau;ME=e:Podgorica;MF=a:Marigot;MG=i:Antananarivo;MH=p:Majuro,p:Kwajalein;MK=e:Skopje;ML=f:Bamako;MM=s:Yangon,s:Rangoon;MN=s:Ulaanbaatar,s:Hovd;MO=s:Macau;MP=p:Saipan;MQ=a:Martinique;MR=f:Nouakchott;MS=a:Montserrat;MT=e:Malta;MU=i:Mauritius;MV=i:Maldives;MW=f:Blantyre;MX=a:Mexico_City,a:Cancun,a:Merida,a:Monterrey,a:Matamoros,a:Chihuahua,a:Ciudad_Juarez,a:Ojinaga,a:Mazatlan,a:Bahia_Banderas,a:Hermosillo,a:Tijuana;MY=s:Kuala_Lumpur,s:Kuching;MZ=f:Maputo;NA=f:Windhoek;NC=p:Noumea;NE=f:Niamey;NF=p:Norfolk;NG=f:Lagos;NI=a:Managua;NL=e:Amsterdam;NO=e:Oslo;NP=s:Kathmandu,s:Katmandu;NR=p:Nauru;NU=p:Niue;NZ=p:Auckland,p:Chatham;OM=s:Muscat;PA=a:Panama;PE=a:Lima;PF=p:Tahiti,p:Marquesas,p:Gambier;PG=p:Port_Moresby,p:Bougainville;PH=s:Manila;PK=s:Karachi;PL=e:Warsaw;PM=a:Miquelon;PN=p:Pitcairn;PR=a:Puerto_Rico;PS=s:Gaza,s:Hebron;PT=e:Lisbon,t:Madeira,t:Azores;PW=p:Palau;PY=a:Asuncion;QA=s:Qatar;RE=i:Reunion;RO=e:Bucharest;RS=e:Belgrade;RU=e:Kaliningrad,e:Moscow,e:Kirov,e:Volgograd,e:Astrakhan,e:Saratov,e:Ulyanovsk,e:Samara,s:Yekaterinburg,s:Omsk,s:Novosibirsk,s:Barnaul,s:Tomsk,s:Novokuznetsk,s:Krasnoyarsk,s:Irkutsk,s:Chita,s:Yakutsk,s:Khandyga,s:Vladivostok,s:Ust-Nera,s:Magadan,s:Sakhalin,s:Srednekolymsk,s:Kamchatka,s:Anadyr;UA=e:Simferopol,e:Kyiv,e:Kiev;RW=f:Kigali;SA=s:Riyadh;SB=p:Guadalcanal;SC=i:Mahe;SD=f:Khartoum;SE=e:Stockholm;SG=s:Singapore;SH=t:St_Helena;SI=e:Ljubljana;SJ=r:Longyearbyen;SK=e:Bratislava;SL=f:Freetown;SM=e:San_Marino;SN=f:Dakar;SO=f:Mogadishu;SR=a:Paramaribo;SS=f:Juba;ST=f:Sao_Tome;SV=a:El_Salvador;SX=a:Lower_Princes;SY=s:Damascus;SZ=f:Mbabane;TC=a:Grand_Turk;TD=f:Ndjamena;TF=i:Kerguelen;TG=f:Lome;TH=s:Bangkok;TJ=s:Dushanbe;TK=p:Fakaofo;TL=s:Dili;TM=s:Ashgabat;TN=f:Tunis;TO=p:Tongatapu;TR=e:Istanbul,s:Istanbul,Turkey;TT=a:Port_of_Spain;TV=p:Funafuti;TW=s:Taipei;TZ=f:Dar_es_Salaam;UG=f:Kampala;UM=p:Midway,p:Wake;US=a:New_York,a:Detroit,a:Kentucky/Louisville,a:Kentucky/Monticello,a:Indiana/Indianapolis,a:Indiana/Vincennes,a:Indiana/Winamac,a:Indiana/Marengo,a:Indiana/Petersburg,a:Indiana/Vevay,a:Chicago,a:Indiana/Tell_City,a:Indiana/Knox,a:Menominee,a:North_Dakota/Center,a:North_Dakota/New_Salem,a:North_Dakota/Beulah,a:Denver,a:Boise,a:Phoenix,a:Los_Angeles,a:Anchorage,a:Juneau,a:Sitka,a:Metlakatla,a:Yakutat,a:Nome,a:Adak,p:Honolulu,a:Indianapolis,a:Louisville;UY=a:Montevideo;UZ=s:Samarkand,s:Tashkent;VA=e:Vatican;VC=a:St_Vincent;VE=a:Caracas;VG=a:Tortola;VI=a:St_Thomas;VN=s:Ho_Chi_Minh,s:Saigon;VU=p:Efate;WF=p:Wallis;WS=p:Apia;YE=s:Aden;YT=i:Mayotte;ZA=f:Johannesburg;ZM=f:Lusaka;ZW=f:Harare"
+  .split(";").forEach((x) => { const [c, l] = x.split("="); l.split(",").forEach((z) => ZONES.set(z[1] === ":" ? ZK[z[0]] + z.slice(2) : z, c)); });
+function geo(p) {
+  if (ZONES.has(p.tzId)) return ZONES.get(p.tzId);
+  const home = HOME_TZ[p.region];
+  if (!home || p.tz == null) return p.region || "?";
+  const mo = new Date(p.last || Date.now()).getUTCMonth();   // yaz saati ayları: iki farkı da kabul et
+  if (home.includes(p.tz) || (mo >= 2 && mo <= 10 && HOME_TZ_SUMMER[p.region].includes(p.tz))) return p.region;
+  return TZ_LANG[p.lang + p.tz] || TZ_ONE[p.tz] || "~" + p.tz;
+}
+// Listelerde kısa yer: saatin gösterdiği ülke ("ABD" ayarlı telefon saatine göre yazılır), belirsizse saat dilimi de görünür.
+const place = (c) => { if (!c || (c.region == null && c.tz == null)) return ""; const k = geo(c); return cName(k) + (c.tz != null && k[0] !== "~" ? ` (${utcTxt(c.tz)})` : ""); };
+const utcTxt = (m) => "UTC" + (m < 0 ? "−" : "+") + Math.floor(Math.abs(m) / 60) + (m % 60 ? ":" + String(Math.abs(m % 60)).padStart(2, "0") : "");
 const ANDROID_MODELS = { "SM-A376B": "Galaxy A37" };   // bildiğimiz kodlar; bilinmeyen "Samsung SM-…" diye kalır
 const FB_KINDS = { bug: "Hata", idea: "Fikir", hard: "Zorluk", other: "Diğer" };
 const WHY = { kayit: "Kayıt oyunun dışında değişmiş", saat: "Saat ileri alınmış", satin: "Doğrulanmayan satın alma", diger: "Başka" };
@@ -619,7 +647,44 @@ function norm(id, d) {
     adsSkipped: n("adsSkipped"), adsMissing: n("adsMissing"), interstitials: n("interstitials"), onboard: n("onboard"),
     survey: d.survey || "", errors: n("errors"), launches: n("launches"), dirty: n("dirty"), saveFix: n("saveFix"),
     ab: d.ab || "", skew: n("skew"), won1010: ts(d.won1010), ach: n("ach"), endless: n("endless"),
-    era: n("era"), eraAt: ts(d.eraAt), eraFrom: d.eraFrom || "", cheat: d.cheat || "", cheatDev: d.cheatDev || "", clk: n("clk"), onb: d.onb || "", apkCert: String(d.apkCert || "").toLowerCase() };
+    era: n("era"), eraAt: ts(d.eraAt), eraFrom: d.eraFrom || "", cheat: d.cheat || "", cheatDev: d.cheatDev || "", clk: n("clk"), onb: d.onb || "", apkCert: String(d.apkCert || "").toLowerCase(),
+    tz: d.tz == null ? null : Number(d.tz), ram: n("ram"), zonesBest: n("zonesBest"), revivesNo: n("revivesNo"), wallSince: ts(d.wallSince),
+    // 1.1.9+ (Docs/admin-panel.md "Oyun tarafı alanlar"); eski sürümde boş
+    tzId: d.tzId || "", src: d.src || "", gs: n("gs"), clan: d.clan == null ? null : !!d.clan, tries: d.tries || "", scr: d.scr || "", adPl: d.adPl || "", fps: n("fps"), lowMem: n("lowMem"), mode: d.mode || "" };
+}
+// Aynı oyuncunun tekrar kurulumları tek oyuncu sayılır (Destek Kimliği bulut kaydıyla geri gelir): ilk geliş en eskisinden, son
+// durum en yenisinden, sayaçlar toplanır. Yasaklı kayıtlar (bans) ve senin test cihazların sayılmaz.
+const SUM = ["sessions", "playSec", "runs", "wins", "deaths", "extracts", "quits", "revives", "revivesNo", "shopOpens", "offerViews", "buyStarts", "buyFails", "adsWatched", "adsSkipped", "adsMissing", "interstitials", "errors", "launches", "dirty", "saveFix", "lowMem"];
+const idsOf = (p) => p._ids || [p.id];
+function mergeCards(list) {
+  const by = [...list].sort((a, b) => b.last - a.last), m = { ...by[0], _ids: by.map((p) => p.id) };
+  const firsts = by.map((p) => p.first).filter((x) => x > 0); m.first = firsts.length ? Math.min(...firsts) : 0;
+  SUM.forEach((k) => (m[k] = by.reduce((s, p) => s + p[k], 0)));
+  let mask = 0n;
+  by.forEach((p) => { if (p.first > 0) mask |= BigInt(Math.round(p.dayMask)) << BigInt(Math.max(0, Math.floor((p.first - m.first) / DAY))); });
+  m.dayMask = Number(mask); m.days = mask.toString(2).replace(/0/g, "").length;
+  m.hours = by.reduce((a, p) => p.hours.map((v, i) => (v || 0) + (a[i] || 0)), []); m.dows = by.reduce((a, p) => p.dows.map((v, i) => (v || 0) + (a[i] || 0)), []);
+  const top = by.reduce((a, p) => (p.best > a.best ? p : a), by[0]); m.best = top.best; m.bestCode = top.bestCode;
+  m.dynasty = Math.max(...by.map((p) => p.dynasty)); m.onboard = by.reduce((a, p) => a | p.onboard, 0);
+  m.purchases = Math.max(...by.map((p) => p.purchases)); m.won1010 = Math.min(...by.map((p) => p.won1010 || Infinity)); if (!isFinite(m.won1010)) m.won1010 = 0;
+  return m;
+}
+let bans = new Map(), bansAt = 0;   // Destek Kimliği → yasak belgesi (yalnız açık olanlar)
+async function loadBans() {
+  if (Date.now() - bansAt < 60000) return bans;
+  try { bans = new Map((await docs(col("bans"))).filter((b) => b.on).map((b) => [b.id, b])); bansAt = Date.now(); } catch (e) { }
+  return bans;
+}
+function clean(list) {
+  const groups = new Map(), out = []; let banned = 0, test = 0;
+  list.forEach((p) => {
+    if (bans.has(p.sid)) { banned++; return; }
+    if (testDevs.has(p.id)) { test++; return; }
+    const k = p.sid ? p.channel + "|" + p.sid : p.id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p);
+  });
+  groups.forEach((g) => out.push(g.length > 1 ? mergeCards(g) : g[0]));
+  out._note = { banned, test, merged: list.length - banned - test - out.length };
+  return out;
 }
 const churned = (p) => Date.now() - p.last > 3 * DAY;
 function shrinking(p) { const r = p.recent; if (r.length < 6) return false; const a = avg(r.slice(0, 3)), b = avg(r.slice(-3)); return a > 120 && b < a * 0.6; }
@@ -695,13 +760,25 @@ async function flagWrite(acct, on, why, note, sid) {
   else await F().updateDoc(r, { on: false, by, at: F().serverTimestamp(), log: F().arrayUnion(entry) });
 }
 async function askFlag(acct, sid, name, level) {
-  if (!acct) { toast("Bu oyuncunun hesabı yok (misafir): işaret hesaba konur."); return false; }
+  if (!acct) { toast("Bu oyuncunun hesabı bilinmiyor; işaret hesaba konur."); return false; }
   const warn = level === "watch" || level === "apk" ? "<p class='err'>Tek iz var; çoğu zaman masumdur. Emin değilsen işaretleme, izlemede kalsın.</p>"
     : level === "none" ? "<p class='err'>Bu hesapta hile izi yok; elle işaretliyorsun. Nedenini nota yaz (oyuncu itiraz ederse bakarsın).</p>" : "";
   const r = await ask(`<b>${esc(name)}</b> işaretlensin mi?<p class="muted">Kendi oyununu oynamaya devam eder; pazara, sıralamalara ve klan bağışına yazamaz. Oyunda nazik bir uyarı ve "İtiraz et" görür. İstediğin an kaldırırsın.</p>${warn}Neden:`, "İşaretle",
     { choices: level === "none" || level === "apk" ? [["diger", WHY.diger], ...Object.entries(WHY).filter(([k]) => k !== "diger")] : level === "satin" ? [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] : Object.entries(WHY), input: level === "none" ? "Neden işaretliyorsun?" : level === "apk" ? "Not (ör. başka imzalı APK)" : "Not (isteğe bağlı)" });
   if (!r) return false;
   try { await flagWrite(acct, true, r.choice, r.text, sid); toast("İşaretlendi."); return true; } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
+}
+// Kayıt yasağı (bans/{Destek Kimliği}, BanGuard 1.1.9+): oyun o kaydı açmaz, oyuncu "Bize yaz"la itiraz eder. Berkay 21 Aralık:
+// Apple oyuncusu ve hesapla girmiş oyuncu yasaklanmaz (sahte alımı kanıtlı olanlar kendi kararıyla). O yüzden uyarı yazılır.
+async function askBan(sid, name, on, o) {
+  const warn = on ? [o.apple && "Bu bir Apple oyuncusu.", o.acct && "Bu oyuncu hesapla giriş yapmış."].filter(Boolean).join(" ") : "";
+  const r = await ask(on ? `<b>${esc(name)}</b> (${esc(sid)}) kaydı yasaklansın mı?<p class="muted">1.1.9 ve sonrasında oyun bu kayıtla hiç açılmaz; oyuncu "Bize yaz"la itiraz edebilir. İstediğin an kaldırırsın.</p>${warn ? `<p class="err">${warn} Böyle oyuncuları yasaklamama kuralın var; yalnız sahte alımı kanıtlıysa devam et.</p>` : ""}Neden:`
+    : `<b>${esc(name)}</b> (${esc(sid)}) için kayıt yasağı kaldırılsın mı?`, on ? "Yasakla" : "Yasağı kaldır", on ? { choices: [["satin", WHY.satin], ...Object.entries(WHY).filter(([k]) => k !== "satin")] } : {});
+  if (!r) return false;
+  try {
+    const why = on ? r.choice : (bans.get(sid) || {}).why || "diger", d = { on, why, at: F().serverTimestamp(), log: F().arrayUnion({ on, why, at: F().Timestamp.now() }) };
+    await F().setDoc(ref("bans", sid), d, { merge: true }); bansAt = 0; await loadBans(); toast(on ? "Kayıt yasaklandı." : "Yasak kaldırıldı."); return true;
+  } catch (e) { toast("Yapılamadı: " + errText(e)); return false; }
 }
 async function askUnflag(acct, name) {
   const r = await ask(`<b>${esc(name)}</b> için işaret kaldırılsın mı?<p class="muted">Pazar, sıralama ve klan bağışı yeniden açılır. Kayıt defterinde kalır.</p>`, "İşareti kaldır", { input: "Not (isteğe bağlı): ör. itirazı haklı" });
@@ -735,6 +812,8 @@ async function loadTestDevs() {
   return testDevs;
 }
 const buyCard = new Map();   // kurulum → kart (kanal, ülke, ilk geliş); bir yüklemede bir kez okunur
+const instAcct = new Map();
+const acctOf = (c, inst) => (c && c.acct) || instAcct.get(inst || (c && c.id)) || "";
 let buyCache = null, buyCacheAt = 0;
 async function purchasesAll() {
   if (buyCache && Date.now() - buyCacheAt < 60000) return buyCache;
@@ -765,7 +844,7 @@ async function purchasesAll() {
   rows.forEach((r) => {
     const c = buyCard.get(r._inst);
     r._ch = c ? c.channel : "";
-    r._region = c ? c.region : "";
+    r._region = c ? geo(c) : "";
     r._first = c ? c.first : 0;
     r._at = ts(r.bought || r.at);
     r._refund = r.src === "revoked" || String(r.id).endsWith("-r");
@@ -786,6 +865,8 @@ async function purchasesAll() {
       else if (v.env === "Sandbox") r._test = "Apple deneme ortamı";
     } catch (e3) { r._fake = "imza denetlenemedi"; }
   }));
+  // Kartta hesap yoksa (1.1.8 ve öncesi yazmaz) alım kanıtındaki hesap: kurulum → hesap
+  rcpt.forEach((x, k) => { if (x.acct) instAcct.set(k.split("|")[0], x.acct); });
   buyCache = { rows, how }; buyCacheAt = Date.now();
   return buyCache;
 }
@@ -804,11 +885,11 @@ const storeName = (r) => (r._ch === "play" || r.env === "play" ? "Google Play" :
 // Bugün: düz cümleli özet + 4 sayı + son 14 günde gelenler (iPhone / Android) + yapılacaklar + son mesajlar
 async function openToday() {
   $("todaySum").innerHTML = `<div class="muted">Yükleniyor…</div>`;
-  $("todayTiles").innerHTML = ""; $("newChart").innerHTML = "";
+  $("todayTiles").innerHTML = ""; $("newChart").innerHTML = ""; $("actChart").innerHTML = "";
   const now = Date.now();
   try {
-    const [recent, active] = await Promise.all([cards(Q(PL(), W("first", ">=", T(now - 40 * DAY)))), cards(Q(PL(), W("last", ">=", T(now - 7 * DAY))))]);
-    const r1 = recent.filter(realCh), a7 = active.filter(realCh);
+    const [recent, active] = await Promise.all([cards(Q(PL(), W("first", ">=", T(now - 40 * DAY)))), cards(Q(PL(), W("last", ">=", T(now - 7 * DAY)))), loadBans(), loadTestDevs()]);
+    const storeCh = (p) => STORE.includes(p.channel), r1 = clean(recent.filter(storeCh)), a7 = clean(active.filter(storeCh));
     const age = (p) => now - p.first;
     const new24 = r1.filter((p) => age(p) < DAY), prev24 = r1.filter((p) => age(p) >= DAY && age(p) < 2 * DAY);
     const new7 = r1.filter((p) => age(p) < 7 * DAY), prev7 = r1.filter((p) => age(p) >= 7 * DAY && age(p) < 14 * DAY);
@@ -850,8 +931,9 @@ async function openToday() {
       tile("Ertesi gün dönen", pct(d1, d1n), d1n >= 20 ? `${d1}/${d1n} · %30 altı: reklamı durdur` : `${d1}/${d1n} · az veri, 20 oyuncuda renk alır`, gate(d1, d1n, GATE_D1)),
       tile("Gelir (7 gün)", rev, revNote),
     ].join("");
+    $("actChart").innerHTML = activeChart([...new Map([...r1, ...a7].map((p) => [p.id, p])).values()], 14);
     $("newChart").innerHTML = newPlayersChart(r1, 14, "Yeni oyuncular, son 14 gün", "Oyunu ilk açtığı güne göre. Sütuna dokun: o günün sayısı.");
-    $("todayNote").textContent = "Sayılar: TestFlight, App Store, Google Play ve Android test oyuncuları (geliştirici ve bot hariç). 'Oyun verisi paylaş'ı kapatanlar sayılmaz. Renk ancak 20 oyuncudan sonra.";
+    $("todayNote").textContent = "Sayılar yalnız App Store ve Google Play oyuncuları. Test sürümleri, yasaklı kayıtlar ve senin test cihazların sayılmaz; oyunu silip yeniden kuran tek oyuncudur. 'Oyun verisi paylaş'ı kapatanlar görünmez. Renk ancak 20 oyuncudan sonra.";
   } catch (e) {
     const denied = String(e && (e.code || e.message) || e).includes("permission");
     $("todaySum").innerHTML = `<div class="err">${denied ? `Bu Google hesabının (${esc(myEmail())}) panelde okuma izni yok. Çıkış yapıp yönetici hesabınla gir.` : "Okunamadı: " + esc(errText(e))}</div>`;
@@ -865,20 +947,38 @@ function newPlayersChart(ps, days, title, sub) {
   const start = new Date(new Date(Date.now() - (days - 1) * DAY).toDateString()).getTime();
   const ios = Array(days).fill(0), and = Array(days).fill(0);
   ps.forEach((p) => { const i = Math.floor((p.first - start) / DAY); if (i >= 0 && i < days) (isAndroid(p) ? and : ios)[i]++; });
-  const max = Math.max(1, ...ios.map((v, i) => v + and[i]));
+  const total = ios.reduce((s, x) => s + x, 0) + and.reduce((s, x) => s + x, 0), ti = ios.reduce((s, x) => s + x, 0);
+  return stackChart(title, sub, start, ios, and, "iPhone", "Android", `${days} günde ${total} yeni oyuncu: ${ti} iPhone, ${total - ti} Android. Bugün henüz bitmedi.`);
+}
+// Yığılmış günlük sütun: alttaki seri 1, üstteki seri 2
+function stackChart(title, sub, start, s1, s2, n1, n2, take) {
+  const days = s1.length, max = Math.max(1, ...s1.map((v, i) => v + s2[i]));
   const lbl = (i) => new Date(start + i * DAY).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
-  const cols = ios.map((v, i) => {
-    const a = and[i], tip = `${lbl(i)}: ${v + a} yeni (${v} iPhone, ${a} Android)`;
+  const cols = s1.map((v, i) => {
+    const a = s2[i], tip = `${lbl(i)}: ${v + a} (${v} ${n1}, ${a} ${n2})`;
     return `<div class="c" title="${esc(tip)}" aria-label="${esc(tip)}">${a ? `<i style="height:${(a / max) * 100}%;background:var(--s2)"></i>` : ""}${v ? `<i style="height:${(v / max) * 100}%;background:var(--s1)"></i>` : ""}</div>`;
   }).join("");
-  const axis = ios.map((_, i) => `<span>${i % 2 === (days - 1) % 2 ? esc(new Date(start + i * DAY).getDate()) : ""}</span>`).join("");
-  const sum = (arr, from) => arr.slice(from).reduce((s, x) => s + x, 0);
-  const last7i = sum(ios, days - 7), last7a = sum(and, days - 7);
-  const total = ios.reduce((s, x) => s + x, 0) + and.reduce((s, x) => s + x, 0);
+  const axis = s1.map((_, i) => `<span>${i % 2 === (days - 1) % 2 ? esc(new Date(start + i * DAY).getDate()) : ""}</span>`).join("");
   return `<h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div>
     <div class="stack" role="img" aria-label="${esc(title)}">${cols}</div><div class="axis">${axis}</div>
-    <div class="legend"><span><i style="background:var(--s1)"></i>iPhone</span><span><i style="background:var(--s2)"></i>Android</span></div>
-    <p class="take">${days} günde ${total} yeni oyuncu; son 7 günde ${last7i} iPhone, ${last7a} Android.</p>`;
+    <div class="legend"><span><i style="background:var(--s1)"></i>${esc(n1)}</span><span><i style="background:var(--s2)"></i>${esc(n2)}</span></div>
+    <p class="take">${take}</p>`;
+}
+// Günde kaç kişi oynadı: kart günleri kurulumdan beri 24 saatlik dilimlerle tutar (dayMask), dilimin ortası hangi takvim gününe
+// düşüyorsa oraya yazılır; ilk ve son gün kesin. O yüzden aradaki günler yaklaşıktır.
+function activeChart(ps, days) {
+  const start = new Date(new Date(Date.now() - (days - 1) * DAY).toDateString()).getTime(), idx = (t) => Math.floor((t - start) / DAY);
+  const old = Array(days).fill(0), fresh = Array(days).fill(0);
+  ps.forEach((p) => {
+    if (!(p.first > 0)) return;
+    const f = idx(p.first), l = idx(p.last), on = new Set([l]);
+    for (let d = Math.max(1, Math.floor((start - p.first) / DAY)); d <= 62 && p.first + d * DAY <= p.last; d++) if ((p.dayMask / 2 ** d) % 2 >= 1) on.add(Math.min(l, idx(p.first + (d + 0.5) * DAY)));
+    on.forEach((i) => { if (i !== f && i >= 0 && i < days) old[i]++; });
+    if (f >= 0 && f < days) fresh[f]++;
+  });
+  const full = old.slice(0, days - 1).map((v, i) => v + fresh[i]), wk = avg(full.slice(-7)), pr = avg(full.slice(-14, -7));
+  return stackChart("Günde kaç kişi oynadı", "Son 14 gün. Geri gelen: o günden önce de oynamış olan. Aradaki günler yaklaşık.", start, old, fresh, "Geri gelen", "O gün ilk kez gelen",
+    `Son 7 tam günde günde ortalama ${Math.round(wk)} kişi${pr ? `, önceki hafta ${Math.round(pr)}` : ""}. Bugün şimdilik ${old[days - 1] + fresh[days - 1]}.`);
 }
 
 async function todo() {
@@ -895,7 +995,7 @@ async function todo() {
   try { add("Sohbet şikayeti", new Set((await docs(col("chatReports"))).map((r) => r.target)).size, "#destek", true, "Apple 24 saat içinde bakılmasını ister"); } catch (e) { }
   try { add("Bildirilen ad", new Set((await docs(col("reports"))).map((r) => r.target)).size, "#destek", false); } catch (e) { }
   let fakeN = 0;
-  try { const { rows } = await purchasesAll(); fakeN = new Set(rows.filter(fakeBuy).map((r) => r._inst)).size; if (fakeN) add("Doğrulanamayan satın alma", fakeN, "#supheli", true, "mağaza imzası yok: sahte alım olabilir"); } catch (e) { }
+  try { fakeN = (await fakeBuyers()).length; if (fakeN) add("Doğrulanamayan satın alma", fakeN, "#supheli", true, "mağaza imzası yok: sahte alım olabilir"); } catch (e) { }
   try { const s = await suspects(); add("Güçlü hile şüphesi", s.strong.length, "#supheli", true, s.flags.length ? `${s.flags.length} hesap işaretli` : ""); badge("nSus", s.strong.length + fakeN); } catch (e) { }
   $("todo").innerHTML = items.join("");
 }
@@ -930,16 +1030,17 @@ async function loadList() {
   box.innerHTML = `<div class="muted">Yükleniyor…</div>`;
   try {
     let ps = await cards(Q(PL(), O(plKey, "desc"), L(200)));
-    if (!$("plDev").checked) ps = ps.filter(realCh);
+    if (!$("plDev").checked) { await Promise.all([loadBans(), loadTestDevs()]); ps = clean(ps.filter(realCh)); }
     if (plKey === "usd") {
       // Kartın usd'si oyunun kendi sayımıdır (sahte alım da girer): sıralama gerçek mağaza alımına göre, imzasızlar ayrı yazılır
       ps = ps.filter((p) => p.usd > 0);
       const { rows } = await purchasesAll().catch(() => ({ rows: [] }));
       const realBy = new Map(), fakeBy = new Map(), realN = new Map();
       rows.forEach((r) => { const m = realBuy(r) ? realBy : fakeBuy(r) ? fakeBy : null; if (m) m.set(r._inst, (m.get(r._inst) || 0) + Number(r.usd || 0)); if (realBuy(r)) realN.set(r._inst, (realN.get(r._inst) || 0) + 1); });
-      ps.forEach((p) => { p._real = realBy.get(p.id) || 0; p._fakeUsd = fakeBy.get(p.id) || 0; p._realN = realN.get(p.id) || 0; });
+      ps.forEach((p) => { const sum = (m) => idsOf(p).reduce((s2, id) => s2 + (m.get(id) || 0), 0); p._real = sum(realBy); p._fakeUsd = sum(fakeBy); p._realN = sum(realN); });
       ps.sort((a, b) => b._real - a._real || a._fakeUsd - b._fakeUsd);
     }
+    if (plKey !== "usd") { const k = plKey; ps.sort((a, b) => b[k] - a[k]); }
     if (plKey === "wallFails") ps = ps.filter((p) => p.wallFails >= 5);
     ps = ps.slice(0, 100);
     const v = { playSec: (p) => [dur(p.playSec), `${p.days} gün · ${p.sessions} oturum`], last: (p) => [ago(p.last), dur(p.playSec)],
@@ -948,7 +1049,7 @@ async function loadList() {
       wallFails: (p) => [p.wallAt + " ×" + p.wallFails, "ilerlemeden ölüm"] }[plKey];
     box.innerHTML = ps.map((p, i) => { const [a, b] = v(p); return playerRow(p, esc(a), esc(b), i + 1); }).join("") || `<div class="muted">Bu listede kimse yok.</div>`;
     $("plNote").textContent = { playSec: "Toplam oynama süresi (kurulumdan beri).", last: "Kartın son güncellendiği an: oyun açıkken en sık 3 dakikada bir.", first: "Kurulum tarihi.", usd: "Kartta yazan toplam (mağaza kesintisi öncesi, yaklaşık). Ayrıntı oyuncu sayfasında.", wallFails: "5+ kez ölüp ilerleyemeyenler; yanında takıldığı bölüm." }[plKey]
-      + " 'Oyun verisi paylaş'ı kapatanların kartı yok, listede görünmez.";
+      + " Yasaklı kayıtlar ve test cihazların listede yok (kutuyu işaretlersen görünür); 'Oyun verisi paylaş'ı kapatanların kartı hiç yok.";
   } catch (e) { box.innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; }
 }
 
@@ -1025,13 +1126,24 @@ async function suspects() {
   let flags = [], flagErr = null;
   try { flags = (await docs(col("flags"))).filter((f) => f.on); } catch (e) { flagErr = e; }
   const flagged = new Set(flags.map((f) => f.id));
-  return { strong: all.filter((p) => p.level === "strong" && !flagged.has(p.acct)), watch: all.filter((p) => p.level === "watch" && !flagged.has(p.acct)), flags, flagErr, any: all.length };
+  // Yasaklı ya da işaretli olan artık "bakman gereken" değildir; aynı kişinin tekrar kurulumları tek satır
+  await Promise.all([loadBans(), loadTestDevs(), purchasesAll().catch(() => null)]);
+  const open = clean(all).filter((p) => !flagged.has(acctOf(p)));
+  return { strong: open.filter((p) => p.level === "strong"), watch: open.filter((p) => p.level === "watch"), flags, flagErr, any: all.length };
+}
+// Olağanüstü elmas: en büyük paket 6.500 elmas; altı haneyi geçen bakiye oyunda kazanılamaz, satın alınamaz (bellek hilesi izi).
+// Altın ve oynama süresi bilerek yok: çok altın biriktirmek hile değildir.
+const GEM_ODD = 200000;
+async function gemOdd() {
+  const [ps] = await Promise.all([cards(Q(PL(), W("gems", ">=", GEM_ODD), L(300))), loadBans(), loadTestDevs(), purchasesAll().catch(() => null)]);
+  return clean(ps.filter(realCh)).sort((a, b) => b.gems - a.gems);
 }
 async function fakeBuyers() {
-  const { rows } = await purchasesAll();
+  const [{ rows }] = await Promise.all([purchasesAll(), loadBans()]);
   const m = new Map();
-  rows.filter(fakeBuy).forEach((r) => { if (!m.has(r._inst)) m.set(r._inst, []); m.get(r._inst).push(r); });
-  return [...m.entries()].map(([inst, list]) => ({ inst, list, c: buyCard.get(inst) || null, last: Math.max(...list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
+  rows.filter(fakeBuy).forEach((r) => { const k = (buyCard.get(r._inst) || {}).sid || r._inst; if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.values()].map((list) => { const insts = [...new Set(list.map((r) => r._inst))], cs = insts.map((i) => buyCard.get(i)).filter(Boolean).sort((a, b) => b.last - a.last); return { inst: insts[0], insts, list, c: cs[0] || null, accts: [...new Set(insts.map((i) => acctOf(buyCard.get(i), i)).filter(Boolean))] }; })
+    .filter((x) => !(x.c && bans.has(x.c.sid))).map((x) => ({ ...x, last: Math.max(...x.list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
 }
 // 1.1.8+ Android kartı: apkCert = APK imza sertifikasının SHA-256'sının ilk 16 hanesi. Play'den gelen her kopya Play imza anahtarını taşır.
 const PLAY_CERT = "ac690e180418a6d2", UPLOAD_CERT = "ebb0f9c39f05866f";
@@ -1044,18 +1156,31 @@ async function certOdd() {
 }
 async function openSuspects() {
   certOdd().then((r) => {
-    $("certList").innerHTML = r.odd.map((p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc([p.sid, model(p.model), "oyun " + p.app, "imza " + p.apkCert, ago(p.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${p.acct ? `<button class="small danger" data-flag="${esc(p.acct)}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="apk">İşaretle</button>` : `<small>misafir</small>`}</span></div>`).join("")
+    $("certList").innerHTML = r.odd.map((p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc([p.sid, model(p.model), "oyun " + p.app, "imza " + p.apkCert, ago(p.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${acctOf(p) ? `<button class="small danger" data-flag="${esc(acctOf(p))}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="apk">İşaretle</button>` : `<small>hesabı bilinmiyor</small>`}</span></div>`).join("")
       || `<div class="muted">Yok.${r.majority ? "" : " (Eski sürümler bu bilgiyi göndermez.)"}</div>`;
     document.querySelectorAll("#certList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, "apk")) openSuspects(); }));
   }, (e) => { $("certList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
-  ["flagList", "strongList", "watchList", "fakeList", "certList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
+  gemOdd().then((ps) => {
+    $("gemList").innerHTML = ps.map((p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc([place(p), CH[p.channel] || p.channel, p.sid, "bölüm " + p.bestCode, "hanedan " + p.dynasty, dur(p.playSec) + " oynadı", p.purchases ? p.purchases + " alım" : "alım yok", ago(p.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${num(p.gems)}<small>elmas</small></span></div>`).join("") || `<div class="muted">Yok.</div>`;
+  }, (e) => { $("gemList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
+  loadBans().then(async () => {
+    await purchasesAll().catch(() => null);
+    const cs = new Map(); buyCard.forEach((c) => { if (bans.has(c.sid)) { if (!cs.has(c.sid)) cs.set(c.sid, []); cs.get(c.sid).push(c); } });
+    const accts = [...new Set([...cs.values()].flat().map((c) => acctOf(c)).filter(Boolean))], prof = new Map();
+    await Promise.all(accts.map(async (a) => { const p = await one("profiles", a).catch(() => null); if (p) prof.set(a, p); }));
+    $("banList").innerHTML = [...bans.values()].map((b) => {
+      const list = cs.get(b.id) || [], names = [...new Set(list.map((c) => acctOf(c)).filter(Boolean))].map((a) => pname((prof.get(a) || {}).nick, "hesaplı"));
+      return liRow(plink(b.id), esc(names.join(", ") || b.id), esc([...new Set(list.map(place))].filter(Boolean).slice(0, 2).concat([b.id, WHY[b.why] || b.why, list.length > 1 ? list.length + " kurulum" : "", when(b.at)]).filter(Boolean).join(" · ")), "", "");
+    }).join("") || `<div class="muted">Yasaklı kayıt yok.</div>`;
+  });
+  ["flagList", "strongList", "watchList", "fakeList", "certList", "gemList", "banList"].forEach((id) => ($(id).innerHTML = `<div class="muted">Yükleniyor…</div>`));
   fakeBuyers().then((fb) => {
     $("fakeList").innerHTML = fb.map((x) => {
-      const c = x.c || {}, name = pname(c.nick, c.sid || x.inst.slice(0, 8));
+      const c = x.c || {}, name = pname(c.nick, c.sid || x.inst.slice(0, 8)), acct = x.accts[0] || "";
       const prods = count(x.list, (r) => prodName(r.p)).map(([k, v]) => (v > 1 ? `${k} ×${v}` : k)).join(", ");
       const why = [...new Set(x.list.map((r) => r._fake))].join(", ");
       const val = usd(x.list.reduce((s2, r) => s2 + Number(r.usd || 0), 0));
-      return `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(c.sid || x.inst)}" style="color:inherit">${esc(name)}</a><div class="meta">${esc([CH[c.channel] || c.channel, c.sid, prods, why, when(x.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${x.list.length} alım<small>${esc(val)} değerinde</small>${c.acct ? `<br><button class="small danger" data-flag="${esc(c.acct)}" data-sid="${esc(c.sid || "")}" data-name="${esc(name)}" data-level="satin">İşaretle</button>` : ""}</span></div>`;
+      return `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(c.sid || x.inst)}" style="color:inherit">${esc(name)}</a><div class="meta">${esc([place(x.c), CH[c.channel] || c.channel, c.sid, prods, why, when(x.last)].filter(Boolean).join(" · "))}</div></span><span class="val">${x.list.length} alım<small>${esc(val)} değerinde</small>${acct ? `<br><button class="small danger" data-flag="${esc(acct)}" data-sid="${esc(c.sid || "")}" data-name="${esc(name)}" data-level="satin">İşaretle</button>` : ""}</span></div>`;
     }).join("") || `<div class="muted">Yok: bütün mağaza alımlarının imzası tutuyor.</div>`;
     document.querySelectorAll("#fakeList button[data-flag]").forEach((b) => (b.onclick = async () => { if (await askFlag(b.dataset.flag, b.dataset.sid, b.dataset.name, "satin")) openSuspects(); }));
   }, (e) => { $("fakeList").innerHTML = `<div class="err">Okunamadı: ${esc(errText(e))}</div>`; });
@@ -1065,7 +1190,7 @@ async function openSuspects() {
     $("flagList").innerHTML = s.flags.map((f) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(f.id)}" style="color:inherit">${esc(f.sid || f.id)}</a><div class="meta">${esc(WHY[f.why] || f.why)}${f.note ? " · " + esc(f.note) : ""} · ${esc(when(f.at))} · ${esc(f.by || "")}</div></span><span class="val"><button class="small danger" data-unflag="${esc(f.id)}" data-name="${esc(f.sid || f.id)}">Kaldır</button></span></div>`).join("")
       || `<div class="muted">İşaretli hesap yok.</div>`;
     $("flagNote").textContent = s.flagErr ? "İşaretler okunamadı: " + errText(s.flagErr) + ". Hile Kalkanı'nın kuralı yayınlanınca dolar." : "";
-    const sus = (p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc(marksText(p))} · ${esc(p.sid)} · ${esc(ago(p.last))}</div></span><span class="val">${p.acct ? `<button class="small danger" data-flag="${esc(p.acct)}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="${p.level}">İşaretle</button>` : `<small>misafir</small>`}</span></div>`;
+    const sus = (p) => `<div class="li norank"><span class="rank"></span><span style="min-width:0"><a class="nm" href="${plink(p.sid || p.id)}" style="color:inherit">${esc(pname(p.nick, p.sid))}</a><div class="meta">${esc(marksText(p))} · ${esc(p.sid)} · ${esc(ago(p.last))}</div></span><span class="val">${acctOf(p) ? `<button class="small danger" data-flag="${esc(acctOf(p))}" data-sid="${esc(p.sid)}" data-name="${esc(pname(p.nick, p.sid))}" data-level="${p.level}">İşaretle</button>` : `<small>hesabı bilinmiyor</small>`}</span></div>`;
     $("strongList").innerHTML = s.strong.map(sus).join("") || `<div class="muted">Yok.</div>`;
     $("watchList").innerHTML = s.watch.map(sus).join("") || `<div class="muted">Yok.</div>`;
     $("susNote").textContent = s.any ? "" : "Kartlarda hiç hile izi yok. Hile Kalkanı oyuna girmeden (yeni sürüm) burası boş kalır; eski sürümler iz yazmaz.";
@@ -1299,6 +1424,11 @@ async function resolvePlayer(id) {
   list.sort((a, b) => b.last - a.last);
   acct = acct || (list.find((c) => c.acct) || {}).acct || "";
   sid = sid || (list[0] || {}).sid || "";
+  // 1.1.8 ve öncesi kart hesabı yazmaz: alım kanıtında varsa oradan (en çok geçen hesap)
+  if (!acct && list.length) {
+    const rs = (await Promise.all(list.slice(0, 40).map((c) => docs(col("players", c.id, "receipts")).catch(() => [])))).flat();
+    acct = (count(rs, (r) => r.acct || "")[0] || [])[0] || "";
+  }
   // Aynı oyuncunun başka cihazları (bulut kaydı Destek Kimliğini taşır) ve aynı hesabın kartları
   const more = [];
   if (sid) more.push(...await cards(Q(PL(), W("sid", "==", sid))).catch(() => []));
@@ -1331,6 +1461,8 @@ async function openPlayer(id) {
       acct ? safe(one("lb", "campaign", "scores", acct)) : null,
       acct ? safe(one("lb", "endless_best", "scores", acct)) : null,
     ]);
+    await loadBans();
+    const ban = bans.get(sid) || null;
     const ok = (x) => (x && !x._err ? x : null);
     const prof = ok(profile), fl = ok(flag), mu = ok(mute), cl = ok(clanOf);
     const clan = cl && cl.clan ? await one("clans", cl.clan).catch(() => null) : null;
@@ -1338,7 +1470,8 @@ async function openPlayer(id) {
     const name = pname(nick, sid || "Adsız");
     const level = c ? Math.max(...list.map((x) => ({ strong: 2, watch: 1 }[susLevel(x)] || 0))) : 0;
     const chips = [
-      `<span class="chip">${esc(PROV[(c && c.prov) || (acct ? "" : "guest")] || (acct ? "Hesaplı" : "Misafir"))}</span>`,
+      `<span class="chip">${esc(PROV[c && c.prov] || (acct ? "Hesaplı" : "Hesabı bilinmiyor (eski sürüm)"))}</span>`,
+      ban ? `<span class="chip bad">kayıt yasaklı</span>` : "",
       c ? `<span class="chip">${esc(CH[c.channel] || c.channel)}</span>` : "",
       c ? (churned(c) ? `<span class="chip bad">3+ gündür yok</span>` : Date.now() - c.last < 5 * 60000 ? `<span class="chip good">şu an oyunda</span>` : `<span class="chip good">aktif</span>`) : "",
       c && c.usd > 0 ? `<span class="chip good">ödedi ${usd(c.usd)}</span>` : "", c && c.vip ? `<span class="chip good">VIP</span>` : "",
@@ -1355,7 +1488,7 @@ async function openPlayer(id) {
         tile("Son görülme", ago(c.last), dateOnly(c.last)), tile("İlk geliş", dateOnly(c.first), `${c.days} gün oynadı`),
         tile("Oynama", dur(c.playSec), `${c.sessions} oturum · ort. ${c.sessions ? dur(c.playSec / c.sessions) : "–"}`),
         tile("En ileri bölüm", esc(c.bestCode), `hanedan ${c.dynasty}${c.won1010 ? " · 10-10 bitti" : ""}`),
-        tile("Savaş Gücü", prof ? num(prof.gs) : "–", prof ? "herkese açık profil" : "profili yok (misafir)"),
+        tile("Savaş Gücü", prof ? num(prof.gs) : c.gs ? num(c.gs) : "–", prof ? "herkese açık profil" : acct ? "profili yok" : "hesabı bilinmiyor"),
         tile("Altın / elmas", num(c.gold), `${num(c.gems)} elmas`),
       ].join("")}</div>`;
       html += `<div class="grid"><div class="card"><h2>İlerleme</h2><dl class="kv">
@@ -1368,7 +1501,8 @@ async function openPlayer(id) {
         <dt>Son ekran</dt><dd>${esc(c.lastScreen || "–")}${c.inRun ? " (savaşın ortasında)" : ""}</dd>
         <dt>Klan</dt><dd>${clan ? esc(clan.name || cl.clan) : "yok"}</dd>
         <dt>Reklam</dt><dd>${c.adsWatched} ödüllü izledi (toplam; günlük sayı tutulmuyor)</dd>
-        <dt>Cihaz</dt><dd>${esc(model(c.model))} · ${esc(osShort(c.os))} · oyun ${esc(c.app)}${c.build ? " (" + esc(c.build) + ")" : ""} · ${esc(cName(c.region))} · ${esc(langName(c.lang))}</dd>${c.apkCert ? `
+        <dt>Cihaz</dt><dd>${esc(model(c.model))} · ${esc(osShort(c.os))} · oyun ${esc(c.app)}${c.build ? " (" + esc(c.build) + ")" : ""} · ${esc(langName(c.lang))}${c.ram ? ` · ${Math.round(c.ram / 1024)} GB bellek` : ""}</dd>
+        ${c.src ? `<dt>Nereden geldi</dt><dd>${esc(ACQ[c.src] || c.src)}</dd>` : ""}<dt>Yer</dt><dd>${esc(cName(geo(c)))}${c.tz != null ? ` · saati ${esc(utcTxt(c.tz))}` : ""}${geo(c) !== (c.region || "?") ? ` <span class="muted">(telefonun ayarı ${esc(cName(c.region))})</span>` : ""}</dd>${c.apkCert ? `
         <dt>APK imzası</dt><dd>${c.apkCert === PLAY_CERT ? "Google Play imzası" : c.apkCert === UPLOAD_CERT ? "bizim test APK imzası" : `<span class="chip bad">başka imza</span> APK değiştirilip yeniden imzalanmış olabilir`}</dd>` : ""}
         ${list.length > 1 ? `<dt>Başka cihaz</dt><dd>${list.slice(1).map((x) => `${esc(model(x.model))}, ${ago(x.last)}`).join(" · ")}</dd>` : ""}
       </dl></div>`;
@@ -1386,11 +1520,13 @@ async function openPlayer(id) {
     if (prof && ts(prof.lock) > Date.now()) modActs.push(`<button class="small" data-pa="unlock">Ad kilidini aç</button>`);
     if (acct) modActs.push(mu && ts(mu.until) > Date.now() ? `<button class="small" data-pa="unmute">Susturmayı kaldır</button>` : `<button class="small danger" data-pa="mute1">Sohbette 1 gün sustur</button>`);
     if (acct) modActs.push(fl && fl.on ? `<button class="small" data-pa="unflag">Hile işaretini kaldır</button>` : `<button class="small danger" data-pa="flag">Hile işaretle</button>`);
-    const marks = list.map(marksText).filter(Boolean);
+    if (/^KL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(sid)) modActs.push(ban ? `<button class="small" data-pa="unban">Kayıt yasağını kaldır</button>` : `<button class="small danger" data-pa="ban">Kaydı yasakla</button>`);
+    const marks = [...new Set(list.map(marksText).filter(Boolean))];
     html += `<div class="card"><h2>Şikayet ve işaret</h2><dl class="kv">
       <dt>Adı bildirildi</dt><dd>${rl.length ? rl.length + " kez · " + rl.map((r) => REASONS[r.reason] || "").join(", ") : "hayır"}</dd>
       <dt>Sohbet şikayeti</dt><dd>${cr.length ? cr.length + " · " + cr.slice(0, 2).map((r) => "“" + esc(r.text) + "”").join(" ") : "yok"}</dd>
       <dt>Hile izi</dt><dd>${esc(marks.join(" / ") || "yok")}</dd>
+      <dt>Kayıt yasağı</dt><dd>${ban ? `<b class="err">açık</b> · ${esc(WHY[ban.why] || ban.why)} · ${esc(when(ban.at))}` : "yok"}</dd>
       <dt>İşaret</dt><dd>${fl ? (fl.on ? `<b class="err">açık</b> · ${esc(WHY[fl.why] || fl.why)}${fl.note ? " · " + esc(fl.note) : ""} · ${esc(when(fl.at))}` : "kaldırıldı · " + esc(when(fl.at))) : flag && flag._err ? `<span class="muted">okunamadı (Hile Kalkanı kuralı yayınlanınca)</span>` : "yok"}</dd>
       </dl>${fl && (fl.log || []).length ? `<details><summary>İşaret geçmişi (${fl.log.length})</summary><div class="list">${fl.log.slice().reverse().map((x) => `<div class="meta" style="padding:4px 0">${esc(when(x.at))} · ${x.on ? "işaretlendi" : "kaldırıldı"} · ${esc(WHY[x.why] || x.why || "")} ${esc(x.note || "")} · ${esc(x.by || "")}</div>`).join("")}</div></details>` : ""}
       <div class="acts" style="margin-top:8px">${modActs.join("")}</div></div>`;
@@ -1440,6 +1576,7 @@ async function openPlayer(id) {
       const k = b.dataset.pa, g = { uid: acct, profile: prof, name: nick, msgs: new Map(), ids: [] };
       if (k === "flag") { if (await askFlag(acct, sid, name, level === 2 ? "strong" : level === 1 ? "watch" : "none")) again(); }
       else if (k === "unflag") { if (await askUnflag(acct, name)) again(); }
+      else if (k === "ban" || k === "unban") { if (await askBan(sid, name, k === "ban", { apple: list.some((x) => x.channel === "appstore" || x.channel === "testflight"), acct })) again(); }
       else if (k === "reset7" || k === "unlock") await nameAct(k, g, again);
       else await chatAct(k, g, again);
     }));
@@ -1447,16 +1584,17 @@ async function openPlayer(id) {
 }
 
 // ============================================================================ Analiz: bölümler (kim geliyor, kalıyorlar mı, nerede zorlanıyorlar, para, teknik)
-let all = [], sortKey = "last", sortDir = -1, anLoadedAt = "", anBuys = null, anBuyErr = "", anBuyHow = "";
+let anNote = null, all = [], sortKey = "last", sortDir = -1, anLoadedAt = "", anBuys = null, anBuyErr = "", anBuyHow = "";
 const secOpen = new Set(["gelen", "kalan"]);   // ilk açılışta açık bölümler; dokunulanı hatırlar
 async function openAnalytics() {
   $("anStatus").textContent = "Yükleniyor…";
   loadRc();
   try {
-    all = await cards(PL());
+    [all] = await Promise.all([cards(PL()), loadBans(), loadTestDevs()]);
     anLoadedAt = new Date().toLocaleString("tr-TR");
     all.forEach((c) => buyCard.set(c.id, c));   // satın almaların kanalı bu kartlardan
     renderAnalytics();
+    loadOnline().then(() => { if (!demo && view === "analiz") renderAnalytics(); });
     anBuys = null; anBuyErr = "";
     purchasesAll().then((r) => { anBuys = r.rows; anBuyHow = r.how; }, (e) => { anBuyErr = errText(e); }).then(() => { if (!demo && view === "analiz") renderAnalytics(); });
   } catch (e) { $("anStatus").innerHTML = `<span class="err">Okunamadı: ${esc(errText(e))}</span>`; }
@@ -1465,7 +1603,9 @@ $("demo").onclick = () => { demo = true; all = fakePlayers(90); anBuys = fakeBuy
 ["channel", "range", "era"].forEach((id) => ($(id).onchange = renderAnalytics));
 function filtered() {
   const ch = $("channel").value, range = Number($("range").value), now = Date.now(), afterEra = $("era").value === "new";
-  return all.filter((p) => {
+  const src = ch === "all" ? all.slice() : clean(all.filter((p) => p.channel !== "bots" && (ch === "real" ? realCh(p) : ch === "store" ? STORE.includes(p.channel) : p.channel === ch)));
+  anNote = ch === "all" ? null : src._note;
+  return src.filter((p) => {
     if (p.channel === "bots") return false;
     if (ch === "real" && !realCh(p)) return false;
     if (ch === "store" && !STORE.includes(p.channel)) return false;
@@ -1497,7 +1637,7 @@ const gateNote = (a, b, g) => `${a}/${b} oyuncu · hedef %${g[0]}, alt sınır %
 function sec(key, title, take, body) {
   return `<details class="sec" data-k="${key}"${secOpen.has(key) ? " open" : ""}><summary><span class="h">${esc(title)}</span><span class="take">${take}</span></summary><div class="grid">${body}</div></details>`;
 }
-const card = (title, sub, body) => `<div class="card"><h2>${esc(title)}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}${body}</div>`;
+const card = (title, sub, body, wide) => `<div class="card${wide ? " w2" : ""}"><h2>${esc(title)}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}${body}</div>`;
 const pctNum = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const pctTr = (x) => "%" + String(x).replace(".", ",");
 
@@ -1516,18 +1656,19 @@ function onbName(step) {
   return s || "?";
 }
 // Isı hücresi: değer büyüdükçe koyu mavi (tek renk, sayı hücrenin içinde yazar)
+const ACQ = { ads: "Google reklamı", meta: "Instagram / Facebook reklamı", organic: "Mağazada kendisi buldu", other: "Başka bağlantı", none: "Bilinmiyor" };
 const heat = (v, max) => (v == null ? `<td class="muted">–</td>` : `<td class="heat" style="--h:${Math.round(Math.min(1, v / Math.max(1, max)) * 42)}%">%${v}</td>`);
 const dayLbl = (t) => new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 // Gerçek gelir bu süzgeçteki oyunculardan: alımın kurulumu süzgeçteyse (kartı olmayan alım yalnız "bütün oyuncular"da)
 function buysOf(ps) {
   if (!anBuys) return null;
-  const ids = new Set(ps.map((p) => p.id)), ch = $("channel").value;
+  const ids = new Set(ps.flatMap(idsOf)), ch = $("channel").value;
   return anBuys.filter((r) => (r._inst && ids.has(r._inst)) || (!buyCard.has(r._inst) && (ch === "real" || ch === "all" || ch === "store")));
 }
 
 function renderAnalytics() {
   const ps = filtered(), now = Date.now();
-  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart; geliştirici, bot ve süzgeç dışındakiler sayılmadı)` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
+  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart${anNote ? [anNote.merged && `${anNote.merged} tekrar kurulum birleştirildi`, anNote.banned && `${anNote.banned} yasaklı kurulum çıkarıldı`, anNote.test && `${anNote.test} test cihazın çıkarıldı`].filter(Boolean).map((x) => "; " + x).join("") : ""})` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
   const ret = (d) => retention(ps, d);
   const [d1, d1n] = ret(1), [d3, d3n] = ret(3), [d7, d7n] = ret(7), [d30, d30n] = ret(30);
   const old1 = ps.filter((p) => p.first && now - p.first >= DAY), pass1 = old1.filter((p) => p.best >= 1).length;
@@ -1551,7 +1692,7 @@ function renderAnalytics() {
   const sumUsd = (l) => l.reduce((s, r) => s + Number(r.usd || 0), 0);
   const revAll = sumUsd(real), rev7 = sumUsd(real.filter((r) => r._at >= now - 7 * DAY));
   const revByInst = new Map(); real.forEach((r) => revByInst.set(r._inst, (revByInst.get(r._inst) || 0) + Number(r.usd || 0)));
-  const revOf = (list) => list.reduce((s, p) => s + (revByInst.get(p.id) || 0), 0);
+  const revOf = (list) => list.reduce((s, p) => s + idsOf(p).reduce((s2, id) => s2 + (revByInst.get(id) || 0), 0), 0);
   const revTxt = buys ? usd(revAll) : anBuyErr ? "–" : "…";
   $("tiles").innerHTML = [
     tile("Oyuncu", ps.length, platSplit(ps)),
@@ -1578,24 +1719,35 @@ function renderAnalytics() {
         isStore ? `<td>${buys ? usd(revOf(gr)) : "…"}</td>` : `<td class="muted" title="Test alımları gelire sayılmaz">test</td>`]);
     });
     // Ülkeler: ilk 10 + diğer; D1 ve 1-1 en az 20 oyuncuda anlamlı
-    const byC = new Map(); ps.forEach((p) => { const k = p.region || "?"; if (!byC.has(k)) byC.set(k, []); byC.get(k).push(p); });
+    const byC = new Map(); ps.forEach((p) => { const k = geo(p); if (!byC.has(k)) byC.set(k, []); byC.get(k).push(p); });
     const cs = [...byC.entries()].sort((a, b) => b[1].length - a[1].length);
-    const topC = cs.slice(0, 10), restC = cs.slice(10).flatMap((x) => x[1]);
+    const topC = cs.slice(0, 14), restC = cs.slice(14).flatMap((x) => x[1]);
     const cRow = (name, gr) => row([`<td>${esc(name)}</td>`, `<td>${gr.length}</td>`, cellPct(d1Of(gr), gr.length), cellPct(p1Of(gr), gr.length),
-      `<td class="wide">${gr.length ? dur(gr.reduce((s, p) => s + p.playSec, 0) / gr.length) : "–"}</td>`, `<td>${buys ? usd(revOf(gr)) : "…"}</td>`]);
-    const rowsC = topC.map(([k, gr]) => cRow(cName(k), gr)).concat(restC.length ? [cRow(`Diğer (${cs.length - 10} ülke)`, restC)] : []);
+      `<td class="wide">${gr.length ? dur(median(gr.map((p) => p.playSec))) : "–"}</td>`, `<td>${buys ? usd(revOf(gr)) : "…"}</td>`]);
+    const rowsC = topC.map(([k, gr]) => cRow(cName(k), gr)).concat(restC.length ? [cRow(`Diğer (${cs.length - topC.length} yer)`, restC)] : []);
     const big = cs.filter(([, gr]) => retention(gr, 1)[1] >= 20).map(([k, gr]) => [cName(k), d1Of(gr)]).sort((a, b) => b[1] - a[1]);
     const top = cs[0];
     const take = ps.length ? `${ps.length} oyuncu: ${platSplit(ps)}.${top ? ` En çok ${esc(cName(top[0]))} (${pct(top[1].length, ps.length)}).` : ""}`
       + (big.length >= 2 ? ` Ertesi gün en çok dönen ${esc(big[0][0])} (%${big[0][1]}), en az ${esc(big[big.length - 1][0])} (%${big[big.length - 1][1]}).` : "") : "Bu süzgeçte oyuncu yok.";
     out.push(sec("gelen", "Kim geliyor", take, [
-      card("Platformlara göre", "Yeni: son 7 günde gelen. D1: ertesi gün dönen. 1-1: ilk savaşı geçen. Gelir yalnız mağaza paketlerinden (TestFlight ve Android test alımları sayılmaz).",
+      card("Platformlara göre", "Yeni: son 7 günde (7×24 saat) gelen. D1: ertesi gün dönen. 1-1: ilk savaşı geçen. Gelir yalnız mağaza paketlerinden (TestFlight ve Android test alımları sayılmaz).",
         rowsCh.length ? tbl(["", "Oyuncu", "Yeni", "D1", "1-1", "Gelir"], rowsCh) : `<div class="muted">Henüz veri yok.</div>`),
       `<div class="card">${newPlayersChart(ps, 14, "Yeni oyuncular, son 14 gün", "Oyunu ilk açtığı güne göre. Sütuna dokun: o günün sayısı.")}</div>`,
-      card("Ülkelere göre", "Cihazın bölge ayarı. D1 ve 1-1 o ülkenin oyuncuları arasında; az oyunculu ülkede oran oynak olur.",
-        rowsC.length ? tbl(["Ülke", "Oyuncu", "D1", "1-1", ["Süre"], "Gelir"], rowsC, "Oyuncunun reklamdan mı kendiliğinden mi geldiği oyunda kayıtlı değil; reklam başına indirme Google Ads ve Play Console'da.") : `<div class="muted">Henüz veri yok.</div>`),
+      card("Ülkelere göre", `Telefonun bölge ayarı; ayarı ABD ya da Birleşik Krallık olup saati oraya uymayan ${ps.filter((p) => p.tz != null && geo(p) !== (p.region || "?")).length} oyuncu saatine göre yazıldı (çoğu telefon İngilizce (ABD) gelir). Süre: ortadaki oyuncunun toplam oynaması.`,
+        rowsC.length ? tbl(["Ülke", "Oyuncu", "D1", "1-1", ["Süre"], "Gelir"], rowsC, "Reklam başına indirme Google Ads ve Play Console'da.") : `<div class="muted">Henüz veri yok.</div>`, true),
       hbars("Oyundaki dil", "", count(ps, (p) => langName(p.lang)), { pct: true }),
       hbars("Telefonlar", "En çok görülen 10 model.", count(ps, (p) => model(p.model)).slice(0, 10)),
+      (() => {   // Nereden geldi (kart src, 1.1.9+; Play kurulum kaynağı) ve telefonun belleği
+        const w = ps.filter((p) => p.src);
+        return card("Nereden geldiler", "Google Play'in kurulum kaynağı: reklamdan mı, mağazada kendisi mi buldu. 1.1.9 ile gelenlerde var.",
+          w.length ? tbl(["", "Oyuncu", "D1", "1-1", ["Süre"], "Gelir"], count(w, (p) => p.src).map(([k]) => { const gr = w.filter((p) => p.src === k); return cRow(ACQ[k] || k, gr); })) : `<div class="muted">Henüz veri yok; 1.1.9 yayınlanınca dolar.</div>`, w.length > 0);
+      })(),
+      (() => {
+        const bands = [["3 GB ve altı", 0, 3.4], ["4 GB", 3.4, 4.6], ["6 GB", 4.6, 6.4], ["8 GB ve üstü", 6.4, 1e9]], w = ps.filter((p) => p.ram > 0);
+        return card("Telefonun belleği", "Akıcılık: savaştaki kare hızının hedefe oranı (1.1.9 ile gelir). Çökmesiz: sorunsuz kapanan açılış. Zayıf telefonda düşükse oyun ağır geliyordur.",
+          w.length ? tbl(["Bellek", "Oyuncu", "D1", "1-1", "Akıcılık", "Çökmesiz"], bands.map(([k, a, b]) => { const gr = w.filter((p) => p.ram / 1024 >= a && p.ram / 1024 < b), l = gr.reduce((x, p) => x + p.launches, 0), d = gr.reduce((x, p) => x + p.dirty, 0);
+            return row([`<td>${k}</td>`, `<td>${gr.length}</td>`, cellPct(d1Of(gr), gr.length), cellPct(p1Of(gr), gr.length), cellPct(gr.some((p) => p.fps > 0) ? Math.round(median(gr.filter((p) => p.fps > 0).map((p) => p.fps)) / 0.6) : null, gr.filter((p) => p.fps > 0).length), `<td title="${d}/${l} açılış kirli kapandı">${l ? pctTr((100 * (1 - d / l)).toFixed(1)) : "–"}</td>`]); })) : `<div class="muted">Henüz veri yok.</div>`, true);
+      })(),
     ].join("")));
   }
 
@@ -1627,10 +1779,11 @@ function renderAnalytics() {
     const sb = [["1 dk'dan kısa", 0, 60], ["1-3 dk", 60, 180], ["3-5 dk", 180, 300], ["5-10 dk", 300, 600], ["10-20 dk", 600, 1200], ["20-40 dk", 1200, 2400], ["40 dk+", 2400, 1e9]];
     const short = sess.filter((x) => x < 60).length;
     out.push(sec("kalan", "Kalıyorlar mı", take, [
+      `<div class="card">${activeChart(ps, 14)}</div>`,
       card("Gün gün gelenler", "Her satır o gün ilk kez gelen oyuncular. 1-1: ilk savaşı geçen; D1, D3, D7: o gün geri dönen. Koyu = yüksek. Gün dolmadıysa –.",
         rowsCoh.length ? tbl(["Gün", "Yeni", "1-1", "D1", "D3", "D7"], rowsCoh) : `<div class="muted">Son 14 günde gelen yok.</div>`),
       hbars("Geri dönenler", "Kurulumdan sonraki o gün oyuna girenler; o güne varmış oyuncular arasında.", [r("Ertesi gün (D1)", d1, d1n, GATES.d1), r("3. gün", d3, d3n), r("7. gün (D7)", d7, d7n, GATES.d7), r("30. gün", d30, d30n, GATES.d30)], { fmt: (v) => "%" + v }),
-      hbars("Oturum süreleri", `Son 10 oturumlarına göre. Oyuncu başı toplam ${ps.length ? dur(playSec / ps.length) : "–"}, oturum ortalaması ${nSess ? dur(playSec / nSess) : "–"}.${sess.length && short / sess.length > 0.2 ? ` <b>Oturumların ${iy(pct(short, sess.length))} 1 dakikadan kısa</b>: açıp hemen kapatıyorlar.` : ""}`, sb.map(([k, a, b]) => [k, sess.filter((x) => x >= a && x < b).length]), { pct: true }),
+      hbars("Oturum süreleri", `Son 10 oturumlarına göre. Ortadaki oyuncu toplam ${ps.length ? dur(median(ps.map((p) => p.playSec))) : "–"} oynadı (ortalama ${ps.length ? dur(playSec / ps.length) : "–"}; az sayıda çok oynayan yükseltir). Oturum ortalaması ${nSess ? dur(playSec / nSess) : "–"}.${sess.length && short / sess.length > 0.2 ? ` <b>Oturumların ${iy(pct(short, sess.length))} 1 dakikadan kısa</b>: açıp hemen kapatıyorlar.` : ""}`, sb.map(([k, a, b]) => [k, sess.filter((x) => x >= a && x < b).length]), { pct: true }),
       card("Oyunu bitirenler", "10-10: Kırık Taç'ın son bölümü.", `<dl class="kv">
         <dt>İlk 10-10</dt><dd>${won.length ? Math.round(median(won.map((p) => (p.won1010 - p.first) / DAY))) + ". gün (ortanca) · hedef 8-10. gün" : "henüz kimse bitirmedi"}</dd>
         <dt>10-10'dan sonra kalan</dt><dd>${pct(stayed.length, wonOld.length)} (${stayed.length}/${wonOld.length}, 3 gün sonra hâlâ oynuyor)</dd>
@@ -1673,11 +1826,16 @@ function renderAnalytics() {
         exitRows, { pct: true, total: left.length }),
       hbars("İlk 10 bölüm", `Bölümü geçenler, en az 1 gün önce gelen ${old1.length} oyuncu arasında. Bir bölümden sonrakine büyük düşüş = orası zor ya da sıkıcı.`, first10, { pct: true, total: old1.length }),
       hbars("İlk adımlar", `Yeni oyuncuların yüzde kaçı bu adıma vardı. ${dropTxt}`, steps, { pct: true, total: base.length }),
+      (() => {   // Bölüm başına deneme (kart tries, 1.1.9+): geçenlerin ortalama kaç denemede geçtiği
+        const w = ps.filter((p) => p.tries).map((p) => ({ best: p.best, t: p.tries.split(",").map(Number) })), rows = [];
+        for (let k = 0; k < 100; k++) { const v = w.filter((x) => x.best > k && x.t[k] > 0).map((x) => x.t[k]); if (v.length >= 3) rows.push([`${Math.floor(k / 10) + 1}-${(k % 10) + 1}`, Math.round(avg(v) * 10) / 10, `${v.length} oyuncu geçti`]); }
+        return hbars("En çok deneten bölümler", "Bölümü geçenlerin ortalama kaçıncı denemede geçtiği; en zor 15 bölüm. 1.1.9 ile gelen veriden.", rows.sort((a, b) => b[1] - a[1]).slice(0, 15), { fmt: (v) => String(v).replace(".", ",") });
+      })(),
       hbars("Diyarlara ulaşma", "Oyuncuların yüzde kaçı o diyara kadar geldi.", realms, { pct: true, total: ps.length }),
       hbars("Nerede bıraktılar?", "3 günden uzun süredir girmeyenlerin geçtiği en ileri bölüm (bir sonrakinde kaldılar).",
         count(lost, (p) => p.bestCode).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [k === "00-00" ? "Hiç bölüm geçmedi" : k, v]).slice(0, 15)),
       hbars("Duvarlar", "İlerleyemeden 5+ kez ölenler, geçmeye çalıştıkları bölüme göre.",
-        walls.sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => { const gr = ps.filter((p) => p.wallAt === k && p.wallFails >= 5); return [k, v, `${k}: ${v} oyuncu, ortalama ${Math.round(avg(gr.map((p) => p.wallFails)))} ölüm`]; })),
+        walls.sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => { const gr = ps.filter((p) => p.wallAt === k && p.wallFails >= 5); return [k, v, `${k}: ${v} oyuncu, ortalama ${Math.round(avg(gr.map((p) => p.wallFails)))} ölüm, ${median(gr.filter((p) => p.wallSince > 0).map((p) => (now - p.wallSince) / DAY)).toFixed(0)} gündür orada`]; })),
     ].join("")));
   }
 
@@ -1691,7 +1849,7 @@ function renderAnalytics() {
       body.push(card("Gerçek gelir", "", `<div class="${anBuyErr ? "err" : "muted"}">${anBuyErr ? esc(anBuyErr) : "Yükleniyor…"}</div>`));
     } else {
       const payInst = new Set(real.map((r) => r._inst).filter(Boolean));
-      const storeBuyers = store.filter((p) => payInst.has(p.id));
+      const storeBuyers = store.filter((p) => idsOf(p).some((id) => payInst.has(id)));
       const byStore = count(real, storeName).map(([k]) => [k, sumUsd(real.filter((r) => storeName(r) === k))]);
       const firstDay = real.filter((r) => r._first && r._at >= r._first).map((r) => Math.floor((r._at - r._first) / DAY));
       const firstBuy = new Map(); real.forEach((r) => { if (r._first && r._at >= r._first && (!firstBuy.has(r._inst) || r._at < firstBuy.get(r._inst))) firstBuy.set(r._inst, r._at); });
@@ -1718,14 +1876,27 @@ function renderAnalytics() {
       body.push(hbars("Ülkeye göre", "Gerçek alımlar, oyuncunun bölge ayarına göre, dolar.", [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, two(v)]), { fmt: usd }));
       body.push(columns("Son 14 gün", "Günlük gerçek gelir ($).", days.map(two), days.map((_, i) => new Date(start + i * DAY).toLocaleDateString("tr-TR", { day: "numeric" }))));
     }
-    body.push(hbars("Ödeme hunisi", "Mağaza oyuncuları: mağazayı açan, teklife bakan, satın almaya basan, alan. 'Bastı ama almadı' = fiyat ya da vazgeçme.", [
+    body.push(hbars("Ödeme hunisi", "Mağaza oyuncuları: mağazayı açan, teklife bakan, satın almaya basan, alan. 'Mağazayı açtı' 1.1.8'e kadar eksik sayılır (alttaki Mağaza sekmesi kaydedilmiyordu).", [
       ["Mağazayı açtı", store.filter((p) => p.shopOpens > 0).length], ["Teklif gördü", store.filter((p) => p.offerViews > 0).length],
       ["Satın almaya bastı", store.filter((p) => p.buyStarts > 0).length], ["Bastı ama almadı", startedNoBuy],
-      ["Satın aldı", payers.filter((p) => !fakes.some((r) => r._inst === p.id) || real.some((r) => r._inst === p.id)).length], ["Kral Ayrıcalığı açık", store.filter((p) => p.vip).length]], { pct: true, total: store.length }));
+      ["Satın aldı", payers.filter((p) => { const ids = idsOf(p); return !fakes.some((r) => ids.includes(r._inst)) || real.some((r) => ids.includes(r._inst)); }).length], ["Kral Ayrıcalığı açık", store.filter((p) => p.vip).length]], { pct: true, total: store.length }));
     body.push(hbars("Reklamlar", `Ödüllü reklam, kurulumdan beri toplam; oyuncu başı ${(ads / Math.max(1, ps.length)).toFixed(1).replace(".", ",")}. Reklam geliri AdMob'da, burada yok.`, [
       ["İzlendi", ads], ["Yarıda kaldı", ps.reduce((s, p) => s + p.adsSkipped, 0)],
       ["Reklam yoktu", ps.reduce((s, p) => s + p.adsMissing, 0)], ["Geçiş reklamı", ps.reduce((s, p) => s + p.interstitials, 0)]]));
+    const rv = ps.reduce((s, p) => s + p.revives, 0), rn = ps.reduce((s, p) => s + p.revivesNo, 0);
+    body.push(hbars("Dirilme teklifi", "Ölünce çıkan teklifte ne yaptılar (kurulumdan beri).", [["Dirildi", rv], ["Vazgeçti", rn]], { pct: true }));
     out.push(sec("para", "Para ve reklam", take + (startedNoBuy ? ` ${startedNoBuy} oyuncu almaya basıp vazgeçti.` : ""), body.join("")));
+  }
+
+  // ---------------------------------------------------------------- 4b. Oyunda ne yapıyorlar (oturum kayıtlarından, isteyince)
+  out.push(sec("oyun", "Oyunda ne yapıyorlar", demo ? "Örnek veride yok." : deep ? deep.take : "Hangi ekranlara giriyorlar, hangi reklamı izliyorlar, neden ölüyorlar. Son 24 saatte oynayanların oturumlarından okunur.",
+    demo ? "" : deep && deep.html ? deep.html : card("Oturumları oku", `Son 24 saatte oynayan en çok ${DEEP_MAX} mağaza oyuncusunun son 3 oturumu okunur (yaklaşık ${DEEP_MAX * 3} okuma, birkaç saniye).`, `<button class="primary" id="deepBtn"${deep && deep.busy ? " disabled" : ""}>${deep && deep.busy ? "Okunuyor…" : "Oku"}</button>`)));
+
+  // ---------------------------------------------------------------- 4c. Hesap ve klan (sunucudaki sayımlar)
+  {
+    const o = online, act7 = ps.filter((p) => now - p.last < 7 * DAY).length;
+    out.push(sec("online", "Hesap, klan, çevrim içi", demo ? "Örnek veride yok." : o ? `${num(o.profiles)} oyuncu hesapla girdi${o.clans != null ? `, ${num(o.clans)} klan var` : ""}.` : "Yükleniyor…",
+      o ? card("Sunucudaki sayımlar", "Yalnız sayı okunur. Hesap: Apple, Google ya da e-postayla giren.", `<dl class="kv">${o.rows.map(([k, v, n]) => `<dt>${esc(k)}</dt><dd>${v == null ? `<span class="muted">okunamadı</span>` : num(v)}${n ? ` <span class="muted">${esc(n)}</span>` : ""}</dd>`).join("")}<dt>7 günde oynayan</dt><dd>${num(act7)} <span class="muted">bu süzgeçte</span></dd></dl>`) : ""));
   }
 
   // ---------------------------------------------------------------- 5. Ne diyorlar (anket)
@@ -1756,8 +1927,8 @@ function renderAnalytics() {
       + (vs.length ? ` En çok kullanılan sürüm ${esc(vs[0][0])} (${pct(vs[0][1], ps.length)}).` : "");
     const abs = count(ps.filter((p) => p.ab), (p) => p.ab).map(([k]) => k).sort();
     const rowsAb = abs.map((k) => {
-      const gr = ps.filter((p) => p.ab === k), [a1, b1] = retention(gr, 1), [a7, b7] = retention(gr, 7), pay = gr.filter((p) => p.purchases > 0).length, s2 = gr.reduce((s, p) => s + p.playSec, 0);
-      return `<tr><td>${esc(k)}</td><td>${gr.length}</td><td>${pct(a1, b1)} <span class="muted">(${b1})</span></td><td>${pct(a7, b7)} <span class="muted">(${b7})</span></td><td>${gr.length ? dur(s2 / gr.length) : "–"}</td><td>${pct(pay, gr.length)}</td></tr>`;
+      const gr = ps.filter((p) => p.ab === k), [a1, b1] = retention(gr, 1), [a7, b7] = retention(gr, 7), pay = gr.filter((p) => p.purchases > 0).length;
+      return `<tr><td>${esc(k)}</td><td>${gr.length}</td><td>${pct(a1, b1)} <span class="muted">(${b1})</span></td><td>${pct(a7, b7)} <span class="muted">(${b7})</span></td><td>${dur(median(gr.map((p) => p.playSec)))}</td><td>${pct(pay, gr.length)}</td></tr>`;
     }).join("");
     out.push(sec("teknik", "Sürümler ve teknik", take, [
       card("Sürümler", "Oyuncunun şu an kullandığı sürüm (güncelleyen yenisine geçer, o yüzden eski sürümün oranları kalanlardan). Çökmesiz: sorunsuz kapanan açılış.",
@@ -1767,13 +1938,73 @@ function renderAnalytics() {
         <dt>Kayıt kurtarma</dt><dd>${fixes} kez</dd>
         <dt>Saati sapmış cihaz</dt><dd>${skewed.length} (${pct(skewed.length, ps.length)}) · 1 saatten büyük fark; oyun düzeltir, hile sayılmaz</dd></dl>`),
       hbars("Sistem", "", count(ps, (p) => osShort(p.os)).slice(0, 8)),
-      abs.length ? card("A/B grupları", "rc.json'daki deneme (abTest). Bir grup için yaklaşık 2.200 oyuncu gerekir; azsa fark şans olabilir.", `<div class="scroll"><table class="mini"><thead><tr><th>Grup</th><th>Oyuncu</th><th>D1</th><th>D7</th><th>Oyuncu başı</th><th>Ödeyen</th></tr></thead><tbody>${rowsAb}</tbody></table></div>`) : "",
+      abs.length ? card("A/B grupları", "rc.json'daki deneme (abTest). Bir grup için yaklaşık 2.200 oyuncu gerekir; azsa fark şans olabilir.", `<div class="scroll"><table class="mini"><thead><tr><th>Grup</th><th>Oyuncu</th><th>D1</th><th>D7</th><th>Ortanca süre</th><th>Ödeyen</th></tr></thead><tbody>${rowsAb}</tbody></table></div>`) : "",
     ].join("")));
   }
 
   $("charts").innerHTML = out.join("");
   $("charts").querySelectorAll("details.sec").forEach((d) => d.addEventListener("toggle", () => (d.open ? secOpen.add(d.dataset.k) : secOpen.delete(d.dataset.k))));
+  if ($("deepBtn")) $("deepBtn").onclick = runDeep;
   renderTable(ps);
+}
+
+// Sunucudaki sayımlar (belge okunmaz, yalnız adet)
+let online = null;
+async function loadOnline() {
+  const n = async (...p) => { try { return (await F().getCountFromServer(col(...p))).data().count; } catch (e) { return null; } };
+  const wk = weekNow();
+  const [profiles, clans, camp, tower, power, duels, boss, fish, refs] = await Promise.all([n("profiles"), n("clans"), n("lb", "campaign", "scores"), n("lb", "tower", "scores"), n("lb", "power_w" + wk, "scores"), n("duels", "w" + wk, "players"), n("worldBoss", "w" + wk, "players"), n("lb", "fish_w" + wk, "scores"), n("refs")]);
+  online = { profiles, clans, rows: [["Hesapla giren", profiles, "açık profil"], ["Klan", clans], ["Kırık Taç tablosu", camp, "oyuncu"], ["Sonsuz Kule tablosu", tower, "oyuncu"], ["Bu hafta güç tablosu", power, "oyuncu"], ["Bu hafta düello", duels, "oyuncu"], ["Bu hafta Dünya Bossu", boss, "oyuncu"], ["Bu hafta balık yarışı", fish, "oyuncu"], ["Dost davetiyle gelen", refs, "oyuncu"]] };
+}
+
+// Oturum kayıtları (players/{kurulum}/sessions: olay satırları "mm:ss ad k=v k=v"). Koleksiyonun tamamı değil, son 24 saatte
+// oynayanların son 3 oturumu; yeni kural ya da dizin gerekmez.
+const DEEP_MAX = 150;
+let deep = null;
+const evOf = (l) => { const m = /^\S+ (\w+)(.*)$/.exec(l); if (!m) return null; const o = { _: m[1] }; m[2].replace(/ (\w+)=(\S*)/g, (x, k, v) => { o[k] = v; }); return o; };
+const SCR = { city: "Şehir", run: "Savaş", run_result: "Savaş sonucu", run_cards: "Kart seçimi", run_pause: "Savaşı durdurma", run_revive: "Dirilme teklifi", story: "Hikâye", workshop: "Atölye", armory: "Cephanelik", hub_events: "Etkinlikler", kingdom: "Krallık", shop_tab: "Mağaza", shop: "Mağaza (artı düğmesi)", bld_store: "Ambar", bld_mill: "Değirmen", gear_info: "Eşya bilgisi", chest: "Sandık", quests: "Görevler", achievements: "Başarımlar", wardrobe: "Gardırop", tavern: "Han", hub_social: "Sosyal", stages: "Bölümler", season: "Sezon", daily: "Günlük ödül", offer: "Teklif penceresi", heroes: "Kahramanlar", hunt: "Av", settings: "Ayarlar", clan: "Klan", album: "Albüm", dynasty: "Hanedan", merchant: "Tüccar" };
+const MODE = { sefer: "Sefer", prologue: "Açılış savaşı", hunt: "Av", tower: "Sonsuz Kule", clanboss: "Klan Bossu", weekly: "Haftalık", clanwar: "Klan Savaşı", daily: "Günün Seferi", story: "Hikâye seferi", endless: "Sonsuz Sefer", petden: "Pet Zindanı", siege: "Kuşatma", event_keep: "Etkinlik" };
+const AD = { caravan_gems: "Kervan elması", reign_double: "Hükümdarlık ×2", welcome_double: "Karşılama ×2", mats_boost: "Kaynak hızlandırma", free_chest: "Bedava sandık", fast_collect: "Hızlı toplama", reroll: "Kart yenileme", revive: "Dirilme", duel_double: "Düello ×2", bounty_back: "Ödül avı", clanboss_fight: "Klan Bossu hakkı", clanwar_defence: "Klan savunması" };
+async function runDeep() {
+  deep = { busy: true, take: "Oturumlar okunuyor…" }; renderAnalytics();
+  try {
+    const now = Date.now(), act = clean(all.filter((p) => STORE.includes(p.channel))).filter((p) => now - p.last < DAY).sort((a, b) => b.last - a.last).slice(0, DEEP_MAX);
+    const got = await Promise.all(act.map((p) => docs(Q(col("players", p.id, "sessions"), O("start", "desc"), L(3))).then((ss) => ({ p, ss: ss.filter((x) => ts(x.start) > now - 2 * DAY) })).catch(() => ({ p, ss: [] }))));
+    const scr = new Map(), ads = new Map(), modes = new Map(), kill = new Map(), gem = new Map(), fail = new Map();
+    let nSes = 0, cut = 0, fpsAll = [], lowMem = new Set();
+    const bump = (m, k, f) => { if (!m.has(k)) m.set(k, { n: 0, who: new Set(), a: 0, b: 0 }); f(m.get(k)); };
+    got.forEach(({ p, ss }) => ss.forEach((x) => {
+      nSes++; if (x.dropped) cut++;
+      (x.events || []).forEach((l) => {
+        const e = evOf(l); if (!e) return;
+        if (e._ === "screen_view") bump(scr, e.screen_name, (o) => { o.n++; o.who.add(p.id); });
+        else if (e._ === "ad_offer_seen") bump(ads, e.placement, (o) => { o.n++; o.who.add(p.id); if (e.ready === "0") o.b++; });
+        else if (e._ === "ad_rewarded") bump(ads, e.placement, (o) => { if (e.result === "watched") o.a++; });
+        else if (e._ === "level_end") {
+          bump(modes, e.mode, (o) => { o.n++; o.who.add(p.id); if (e.result !== "death" && e.result !== "quit" && e.result !== "faint") o.a++; });
+          if (e.result === "death" && (e.killer || e.cause)) bump(kill, e.boss && e.boss !== "0" ? "Boss: " + e.boss : e.killer || e.cause, (o) => { o.n++; });
+          if (Number(e.fps) > 0) fpsAll.push(Number(e.fps) / Math.max(1, Math.min(60, Number(e.fps_cap) || 60)));
+        }
+        else if (e._ === "spend_virtual_currency" && e.virtual_currency_name === "gems") bump(gem, e.item_name, (o) => { o.n++; o.a += Number(e.value || 0); });
+        else if (e._ === "purchase_fail") bump(fail, e.reason || "?", (o) => { o.n++; });
+        else if (e._ === "low_memory") lowMem.add(p.id);
+      });
+    }));
+    const who = got.filter((g) => g.ss.length).length, top = (m, f, k = 12) => [...m.entries()].sort((a, b) => f(b[1]) - f(a[1])).slice(0, k);
+    const adRows = top(ads, (o) => o.n + o.a, 14), best = adRows.length ? top(ads, (o) => o.a, 1)[0] : null, slow = fpsAll.filter((x) => x < 0.7).length;
+    const FAIL = { cancelled: "Vazgeçti", user_cancelled: "Vazgeçti", billing_unavailable: "Play ödeme kapalı", network: "İnternet yok" };
+    deep = { take: `${who} oyuncunun ${nSes} oturumu okundu.${best && best[1].a ? ` En çok izlenen reklam: ${esc(AD[best[0]] || best[0])} (${best[1].a}).` : ""}${fpsAll.length ? ` Savaşların ${iy(pct(slow, fpsAll.length))} takılarak oynandı.` : ""}`,
+      html: [
+        hbars("Hangi ekrana girdiler", `${who} oyuncunun yüzde kaçı o ekranı en az bir kez açtı.`, top(scr, (o) => o.who.size, 22).filter(([k]) => !/^run($|_cards|_result)/.test(k)).map(([k, o]) => [SCR[k] || k, o.who.size, `${k}: ${o.who.size} oyuncu, ${o.n} açılış`]), { pct: true, total: who }),
+        card("Reklam yerleri", "Gördü: teklif düğmesi ekrana geldi (sonuç ekranındakiler buraya yazmaz, orada –). Boş: o an hazır reklam yoktu.", adRows.length ? `<div class="scroll"><table class="mini"><thead><tr><th></th><th>Gördü</th><th>İzledi</th><th>Boş</th></tr></thead><tbody>${adRows.map(([k, o]) => `<tr><td title="${esc(k)}">${esc(AD[k] || k)}</td><td>${o.n || "–"}</td><td>${o.a}</td><td>${o.b || ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">Bu oturumlarda reklam teklifi yok.</div>`),
+        card("Hangi savaşlar", "Kazandı: ölmeden ya da yarıda bırakmadan bitirdi.", `<div class="scroll"><table class="mini"><thead><tr><th></th><th>Savaş</th><th>Oyuncu</th><th>Kazandı</th></tr></thead><tbody>${top(modes, (o) => o.n, 14).map(([k, o]) => `<tr><td>${esc(MODE[k] || k)}</td><td>${o.n}</td><td>${o.who.size}</td><td>${pct(o.a, o.n)}</td></tr>`).join("")}</tbody></table></div>`),
+        hbars("Kime yenildiler", "Seferlerde öldüren (oyundaki kısa adıyla).", top(kill, (o) => o.n, 10).map(([k, o]) => [k, o.n])),
+        hbars("Elması neye harcadılar", "Toplam elmas, harcandığı ekrana göre.", top(gem, (o) => o.a, 10).map(([k, o]) => [SCR[k] || k, o.a, `${o.n} harcama`]), { fmt: num }),
+        hbars("Satın alma neden tamamlanmadı", "Almaya basıp alamayanlar.", top(fail, (o) => o.n, 6).map(([k, o]) => [FAIL[k] || k, o.n])),
+        card("Akıcılık", "", `<dl class="kv"><dt>Takılan savaş</dt><dd>${pct(slow, fpsAll.length)} · hedefin %70'inden düşük kare hızı (${slow}/${fpsAll.length})</dd><dt>Belleği yetmeyen</dt><dd>${lowMem.size} oyuncu</dd><dt>Kaydı yarıda kesilen</dt><dd>${cut}/${nSes} oturum · 400 satır sınırına ulaştı, sonrası burada yok</dd></dl><button class="small" id="deepBtn">Yeniden oku</button>`),
+      ].join("") };
+  } catch (e) { deep = { take: `<span class="err">Okunamadı: ${esc(errText(e))}</span>` }; }
+  secOpen.add("oyun"); if (view === "analiz") renderAnalytics();
 }
 const COLS = [["sid", "Destek Kimliği"], ["nick", "Ad"], ["channel", "Platform"], ["first", "İlk geliş"], ["last", "Son görülme"], ["days", "Gün"], ["sessions", "Oturum"], ["playSec", "Süre"],
   ["bestCode", "En ileri"], ["stuckAt", "Takıldığı yer"], ["lastRun", "Son savaş"], ["usd", "$"], ["model", "Cihaz"], ["flags", "Durum"]];

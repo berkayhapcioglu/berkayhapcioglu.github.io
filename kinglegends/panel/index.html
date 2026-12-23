@@ -680,11 +680,13 @@ async function loadBans() {
   try { const fl = (await docs(col("flags"))).filter((f) => f.on); marks = new Map(fl.map((f) => [f.id, f])); markSid = new Set([...fl.map((f) => f.sid), ...softs.keys()].filter(Boolean)); } catch (e) { }
   return bans;
 }
+// Google'ın Android emülatörü (sdk_gphone…): bizim denemelerimiz ve Play'in ön inceleme robotları. Oyuncu değildir, sayılmaz.
+const emulator = (p) => /sdk_gphone/i.test(p.model || "");
 function clean(list) {
   const groups = new Map(), out = []; let banned = 0, test = 0;
   list.forEach((p) => {
     if (cheater(p)) { banned++; return; }
-    if (testDevs.has(p.id)) { test++; return; }
+    if (testDevs.has(p.id) || emulator(p)) { test++; return; }
     const k = p.sid ? p.channel + "|" + p.sid : p.id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p);
   });
   groups.forEach((g) => out.push(g.length > 1 ? mergeCards(g) : g[0]));
@@ -1191,10 +1193,10 @@ async function fakeBuyers() {
     .filter((x) => !(x.c && cheater(x.c)) && !x.accts.some((a) => marks.has(a))).map((x) => ({ ...x, last: Math.max(...x.list.map((r) => r._at || 0)) })).sort((a, b) => b.last - a.last);
 }
 // 1.1.8+ Android kartı: apkCert = APK imza sertifikasının SHA-256'sının ilk 16 hanesi. Play'den gelen her kopya Play imza anahtarını taşır.
-const PLAY_CERT = "ac690e180418a6d2", UPLOAD_CERT = "ebb0f9c39f05866f";
+const PLAY_CERT = "ac690e180418a6d2", UPLOAD_CERT = "ebb0f9c39f05866f", EMU_CERT = "f5c454b11992a5a2";   // EMU: 1.1.9 emülatör denemelerimizin imzası
 async function certOdd() {
   const ps = await cards(Q(PL(), W("apkCert", "!=", PLAY_CERT), L(300)));
-  const odd = ps.filter((p) => p.channel === "play" && p.apkCert && p.apkCert !== PLAY_CERT && !testDevs.has(p.id));
+  const odd = ps.filter((p) => p.channel === "play" && p.apkCert && p.apkCert !== PLAY_CERT && !testDevs.has(p.id) && !(p.apkCert === EMU_CERT && emulator(p)));
   // Biçim beklenenden farklıysa herkes buraya düşer: 30+ kartta aynı değer çoğunluktur (gerçek Play), gösterilmez
   const big = new Set(count(odd, (p) => p.apkCert).filter(([, v]) => v >= 30).map(([k]) => k));
   return { odd: odd.filter((p) => !big.has(p.apkCert)), majority: big.size };
@@ -1554,7 +1556,7 @@ async function openPlayer(id) {
         <dt>Reklam</dt><dd>${c.adsWatched} ödüllü izledi (toplam; günlük sayı tutulmuyor)</dd>
         <dt>Cihaz</dt><dd>${esc(model(c.model))} · ${esc(osShort(c.os))} · oyun ${esc(c.app)}${c.build ? " (" + esc(c.build) + ")" : ""} · ${esc(langName(c.lang))}${c.ram ? ` · ${Math.round(c.ram / 1024)} GB bellek` : ""}</dd>
         ${c.src ? `<dt>Nereden geldi</dt><dd>${esc(ACQ[c.src] || c.src)}</dd>` : ""}<dt>Yer</dt><dd>${esc(cName(geo(c)))}${c.tz != null ? ` · saati ${esc(utcTxt(c.tz))}` : ""}${geo(c) !== (c.region || "?") ? ` <span class="muted">(telefonun ayarı ${esc(cName(c.region))})</span>` : ""}</dd>${c.apkCert ? `
-        <dt>APK imzası</dt><dd>${c.apkCert === PLAY_CERT ? "Google Play imzası" : c.apkCert === UPLOAD_CERT ? "bizim test APK imzası" : `<span class="chip bad">başka imza</span> APK değiştirilip yeniden imzalanmış olabilir`}</dd>` : ""}
+        <dt>APK imzası</dt><dd>${c.apkCert === PLAY_CERT ? "Google Play imzası" : c.apkCert === UPLOAD_CERT ? "bizim test APK imzası" : c.apkCert === EMU_CERT && emulator(c) ? "bizim emülatör denememiz" : `<span class="chip bad">başka imza</span> APK değiştirilip yeniden imzalanmış olabilir`}</dd>` : ""}
         ${list.length > 1 ? `<dt>Başka cihaz</dt><dd>${list.slice(1).map((x) => `${esc(model(x.model))}, ${ago(x.last)}`).join(" · ")}</dd>` : ""}
       </dl></div>`;
     } else {
@@ -1719,7 +1721,7 @@ function buysOf(ps) {
 
 function renderAnalytics() {
   const ps = filtered(), now = Date.now();
-  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart${anNote ? [anNote.merged && `${anNote.merged} tekrar kurulum birleştirildi`, anNote.banned && `${anNote.banned} hileci kurulumu çıkarıldı`, anNote.test && `${anNote.test} test cihazın çıkarıldı`].filter(Boolean).map((x) => "; " + x).join("") : ""})` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
+  $("anStatus").textContent = demo ? "Örnek veri (gerçek değil)." : `${ps.length} oyuncu bu süzgeçte` + (all.length !== ps.length ? ` (toplam ${all.length} kart${anNote ? [anNote.merged && `${anNote.merged} tekrar kurulum birleştirildi`, anNote.banned && `${anNote.banned} hileci kurulumu çıkarıldı`, anNote.test && `${anNote.test} test cihazı ya da emülatör çıkarıldı`].filter(Boolean).map((x) => "; " + x).join("") : ""})` : "") + (anLoadedAt ? ` · ${anLoadedAt}` : "");
   const ret = (d) => retention(ps, d);
   const [d1, d1n] = ret(1), [d3, d3n] = ret(3), [d7, d7n] = ret(7), [d30, d30n] = ret(30);
   const old1 = ps.filter((p) => p.first && now - p.first >= DAY), pass1 = old1.filter((p) => p.best >= 1).length;

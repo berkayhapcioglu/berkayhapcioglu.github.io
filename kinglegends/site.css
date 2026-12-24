@@ -35,8 +35,8 @@ ul{padding-left:22px}
 .store:hover{border-color:var(--gold)}
 .free{font-size:14px;color:#d8c8e6}
 .shots{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
-.shots figure{flex:none;width:200px;margin:0;scroll-snap-align:start}
-.shots img{width:200px;height:auto;border-radius:10px;border:2px solid var(--line);display:block}
+.shots figure{flex:none;width:230px;margin:0;scroll-snap-align:start}
+.shots img{width:230px;height:auto;border-radius:10px;border:2px solid var(--line);display:block}
 .shots figcaption{font-size:14px;margin-top:6px;line-height:1.35}
 .shots figcaption b{display:block;color:var(--ink)}
 .news{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}

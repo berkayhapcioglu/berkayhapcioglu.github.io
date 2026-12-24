@@ -180,6 +180,17 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
 #v-analiz > .bar-row select { flex: 1 1 150px; min-width: 0; }
 @media (max-width: 420px) { .mini .wide { display: none; } }
 .mini td:not(:first-child), .mini th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+/* Özet: ana rakam kartı (satırlar Toplam / iPhone / Android, sütunlar Dün / Son 7 gün) */
+.big { width: 100%; margin-top: 4px; }
+.big td, .big th { padding: 5px 4px; border-bottom: 0; font-variant-numeric: tabular-nums; }
+.big th { font-weight: 400; font-size: 12px; color: var(--ink3); position: static; }
+.big td:not(:first-child), .big th:not(:first-child) { text-align: right; }
+.big tr.t td { font-size: 22px; font-weight: 650; padding-bottom: 2px; }
+.big tr.t td:first-child { font-size: 13px; font-weight: 400; color: var(--ink2); }
+.big tr.p td { color: var(--ink2); }
+.big i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.mean { color: var(--ink2); font-size: 13px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.trend { font-size: 13px; margin: 4px 0 0; }
 @media (min-width: 900px) { #todayTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>
 </head>
@@ -196,6 +207,7 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
     </div>
   </header>
   <nav class="tabs" id="tabs">
+    <a href="#ozet" data-v="ozet">Özet</a>
     <a href="#bugun" data-v="bugun">Bugün</a>
     <a href="#oyuncular" data-v="oyuncular">Oyuncular</a>
     <a href="#siralama" data-v="siralama">Sıralama</a>
@@ -215,6 +227,14 @@ details.sec[open] > summary .h::before { transform: rotate(90deg); }
       <button class="primary" id="landSignin">Google ile giriş</button>
       <a href="#analiz" id="landDemo">ya da örnek veriyle bak (gerçek değil)</a>
     </div>
+  </section>
+
+  <!-- ======================================================== Özet: bütün ana rakamlar tek sayfada, dün ve son 7 gün -->
+  <section class="view" id="v-ozet" hidden>
+    <div class="card summary" id="ozSum"><div class="muted">Yükleniyor…</div></div>
+    <div class="grid" id="ozCards"></div>
+    <div class="card" id="ozMoney" hidden></div>
+    <div class="card" id="ozSrc" hidden></div>
   </section>
 
   <!-- ======================================================== Bugün: özet, 4 sayı, yeni oyuncular, yapılacaklar, mesajlar -->
@@ -605,15 +625,15 @@ $("signin").onclick = async () => {
     else await f.auth.signInWithPopup(f.authI, new f.auth.GoogleAuthProvider());
   } catch (e) { setStatus("Giriş olmadı: " + (e.code || e.message), true); }
 };
-$("reload").onclick = () => { loaded[view] = false; buyCache = null; route(); };
+$("reload").onclick = () => { loaded[view] = false; buyCache = null; storeCache = null; route(); };
 
 // ============================================================================ Sekmeler (adres çubuğundaki #)
-const VIEWS = ["bugun", "oyuncular", "siralama", "supheli", "destek", "analiz", "oyuncu"];
+const VIEWS = ["ozet", "bugun", "oyuncular", "siralama", "supheli", "destek", "analiz", "oyuncu"];
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const eq = h.indexOf("=");
   let v = eq >= 0 ? h.slice(0, eq) : h, arg = eq >= 0 ? h.slice(eq + 1) : "";
-  if (!VIEWS.includes(v)) v = "bugun";
+  if (!VIEWS.includes(v)) v = "ozet";
   view = v;
   // Giriş yokken hiçbir sekme veri göstermez: yalnız giriş sayfası (örnek veriyle Analiz hariç)
   const gateOn = !signedIn() && !(v === "analiz" && demo);
@@ -629,7 +649,7 @@ function route() {
   const key = v === "oyuncu" ? "oyuncu=" + arg : v;
   if (loaded[key]) return;
   loaded[key] = true;
-  ({ bugun: openToday, oyuncular: openPlayers, siralama: openBoards, supheli: openSuspects, destek: openSupport, analiz: openAnalytics, oyuncu: () => openPlayer(arg) })[v]();
+  ({ ozet: openSummary, bugun: openToday, oyuncular: openPlayers, siralama: openBoards, supheli: openSuspects, destek: openSupport, analiz: openAnalytics, oyuncu: () => openPlayer(arg) })[v]();
 }
 window.addEventListener("hashchange", route);
 
@@ -917,14 +937,140 @@ const testBuy = (r) => !!r._test && !r._refund;
 const fakeBuy = (r) => !!r._fake && !r._test && !r._refund;   // mağaza kanalı ama kanıtı yok ya da imzası tutmuyor
 const storeName = (r) => (r._ch === "play" || r.env === "play" ? "Google Play" : "App Store");
 
+// Özet ve Bugün aynı kartları kullanır: son 40 günde gelen + son 14 günde oynayan mağaza oyuncuları, temizlenmiş (bir dakika saklanır)
+let storeCache = null, storeCacheAt = 0;
+async function storeCards() {
+  if (storeCache && Date.now() - storeCacheAt < 60000) return storeCache;
+  const now = Date.now();
+  const [recent, active] = await Promise.all([cards(Q(PL(), W("first", ">=", T(now - 40 * DAY)))), cards(Q(PL(), W("last", ">=", T(now - 14 * DAY)))), loadBans(), loadTestDevs()]);
+  const st = (p) => STORE.includes(p.channel);
+  const recentC = clean(recent.filter(st)), activeC = clean(active.filter(st));
+  storeCache = { recent: recentC, active: activeC, both: [...new Map([...recentC, ...activeC].map((p) => [p.id, p])).values()] }; storeCacheAt = Date.now();
+  return storeCache;
+}
+
+// ============================================================================ Özet (dün + son 7 gün, tek bakışta)
+// Oyuncu ve satın alma rakamları panelin kendi verisinden. Oyunun göndermediği üç rakam (reklam geliri, reklam harcaması, mağaza
+// indirmesi) günlük toplayıcıdan gelir: adminNotes/_gun-YYYY-AA-GG[-ek], text = JSON (Docs/admin-panel.md "Özet"). Yazılmamış gün
+// "yok" görünür, sıfır sayılmaz. Bütün para TL; satın alma dolardan o günün kuruyla çevrilir.
+const FX_FALLBACK = 51;   // TL/dolar; toplayıcı kur yazana kadar (AdMob'un 18 Aralık kuru)
+const SPEND_CH = ["Google", "Meta", "Apple"];
+const tl = (n) => Math.round(n || 0).toLocaleString("tr-TR") + " TL";
+const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const dayStart = (back) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime(); };
+async function dailyRows(days) {
+  const out = new Map();
+  const list = await docs(Q(col("adminNotes"), W(F().documentId(), ">=", "_gun-" + dayKey(dayStart(days))), W(F().documentId(), "<", "_gun-~")));
+  list.forEach((d) => {
+    let x; try { x = JSON.parse(d.text); } catch (e) { return; }
+    const k = d.id.slice(5, 15), o = out.get(k) || { sp: [], at: 0 };
+    if (x.ad) o.ad = x.ad; if (x.dl) o.dl = x.dl; if (x.fx) o.fx = Number(x.fx);
+    (x.sp || []).forEach(([c, p, v]) => o.sp.push([String(c), p === "i" ? "i" : "a", Number(v) || 0]));
+    o.at = Math.max(o.at, ts(d.at)); out.set(k, o);
+  });
+  return out;
+}
+// Bir oyuncunun oynadığı takvim günleri (activeChart ile aynı hesap; aradaki günler yaklaşık)
+function playedDays(p, fromT, toT) {
+  const on = new Set(), k = (t) => { if (t >= fromT && t < toT) on.add(dayKey(t)); };
+  if (!(p.first > 0)) return on;
+  k(p.first); k(p.last);
+  for (let d = Math.max(1, Math.floor((fromT - p.first) / DAY)); d <= 62 && p.first + d * DAY <= p.last; d++) if ((p.dayMask / 2 ** d) % 2 >= 1) k(Math.min(p.last, p.first + (d + 0.5) * DAY));
+  return on;
+}
+function trend(a, b, upGood = true) {
+  if (!(b > 0)) return "";
+  const r = a / b, w = (t, good) => `<span class="st ${good ? "good" : "bad"}">${t}</span>`;
+  return "Önceki 7 güne göre " + (r >= 3 ? w(`${Math.round(r)} katı`, upGood) : r >= 1.1 ? w(`%${Math.round((r - 1) * 100)} fazla`, upGood) : r <= 0.9 ? w(`%${Math.round((1 - r) * 100)} az`, !upGood) : "aynı") + ".";
+}
+// v = { y: {t,i,a}, w: {t,i,a} } (y dün, w son 7 gün); değer null ise "yok"
+function bigCard(title, v, f, tr, mean, heads = ["Dün", "Son 7 gün"]) {
+  const c = (x) => (x == null ? `<span class="muted" style="font-size:14px;font-weight:400">yok</span>` : f(x));
+  const row = (cls, n, k) => `<tr class="${cls}"><td>${n}</td>${v.y ? `<td>${c(v.y[k])}</td>` : ""}<td>${c(v.w[k])}</td></tr>`;
+  return `<div class="card"><h2>${esc(title)}</h2><table class="big"><thead><tr><th></th>${(v.y ? heads : heads.slice(1)).map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
+    ${row("t", "Toplam", "t")}${row("p", `<i class="dot" style="background:var(--s1)"></i>iPhone`, "i")}${row("p", `<i class="dot" style="background:var(--s2)"></i>Android`, "a")}</tbody></table>
+    ${tr ? `<p class="trend">${tr}</p>` : ""}<p class="mean">${mean}</p></div>`;
+}
+async function openSummary() {
+  $("ozSum").innerHTML = `<div class="muted">Yükleniyor…</div>`; $("ozCards").innerHTML = ""; $("ozMoney").hidden = $("ozSrc").hidden = true;
+  try {
+    const t0 = dayStart(0), y0 = dayStart(1), w0 = dayStart(7), pw0 = dayStart(14);   // son 7 gün = dün dahil 7 tam gün; bugün girmez
+    const [{ recent, both }, rowsOr, buysOr] = await Promise.all([storeCards(), dailyRows(15).catch((e) => ({ _err: e })), purchasesAll().catch((e) => ({ _err: e }))]);
+    const daily = rowsOr instanceof Map ? rowsOr : new Map();
+    const pl = (p) => (isAndroid(p) ? "a" : "i"), zero = () => ({ t: 0, i: 0, a: 0 }), add = (o, k, v) => { o.t += v; o[k] += v; };
+    // 1 yeni oyuncu
+    const nw = { y: zero(), w: zero() }, nPrev = zero();
+    recent.forEach((p) => { if (p.first >= w0 && p.first < t0) add(nw.w, pl(p), 1); if (p.first >= y0 && p.first < t0) add(nw.y, pl(p), 1); if (p.first >= pw0 && p.first < w0) add(nPrev, pl(p), 1); });
+    // 2 günde oynayan (7 günde günlük ortalama)
+    const ac = { y: zero(), w: zero() }, aPrev = zero(), yk = dayKey(y0), wSet = new Set(Array.from({ length: 7 }, (_, i) => dayKey(dayStart(i + 1))));
+    both.forEach((p) => playedDays(p, pw0, t0).forEach((k) => { if (k === yk) add(ac.y, pl(p), 1); add(wSet.has(k) ? ac.w : aPrev, pl(p), 1 / 7); }));
+    // 3 ertesi gün dönen: dönme günü dolmuş son 7 günün gelenleri
+    const now = Date.now(), coh = (from, to, k) => { const b = recent.filter((p) => p.first >= from && p.first < to && p.first <= now - 2 * DAY && (!k || pl(p) === k)); return [b.filter((p) => (p.dayMask / 2) % 2 >= 1).length, b.length]; };
+    const rFrom = dayStart(9), rTo = dayStart(1), R = { t: coh(rFrom, rTo), i: coh(rFrom, rTo, "i"), a: coh(rFrom, rTo, "a") }, Rp = coh(dayStart(16), rFrom);
+    const rate = (x) => (x[1] ? (x[0] / x[1]) * 100 : null);
+    // 4 satın alma (TL)
+    const fxs = [...daily.entries()].filter(([, o]) => o.fx > 0).sort((a, b) => (a[0] < b[0] ? 1 : -1)), fxLast = fxs.length ? fxs[0][1].fx : FX_FALLBACK;
+    const buy = { y: zero(), w: zero() }, bPrev = zero(), buyDay = new Map(); let buyN = 0;
+    const buyErr = buysOr._err;
+    (buysOr.rows || []).filter(realBuy).forEach((r) => {
+      if (!(r._at >= pw0 && r._at < t0)) return;
+      const k = r._ch === "play" ? "a" : "i", o = daily.get(dayKey(r._at)), v = Number(r.usd || 0) * ((o && o.fx) || fxLast);
+      if (r._at >= w0) { add(buy.w, k, v); buyN++; buyDay.set(dayKey(r._at), (buyDay.get(dayKey(r._at)) || 0) + v); } else add(bPrev, k, v);
+      if (r._at >= y0) add(buy.y, k, v);
+    });
+    // 5 reklam geliri, 6 reklam harcaması: yalnız yazılmış günler
+    const wk = [...wSet], prevK = Array.from({ length: 7 }, (_, i) => dayKey(dayStart(i + 8)));
+    const adOf = (k) => { const o = daily.get(k); return o && o.ad ? { i: Number(o.ad.i || 0), a: Number(o.ad.a || 0) } : null; };
+    const spOf = (k) => { const o = daily.get(k); return o && o.sp.length ? o.sp : null; };
+    const sum = (ks, get) => { const z = zero(); let n = 0; ks.forEach((k) => { const x = get(k); if (!x) return; n++; add(z, "i", x.i); add(z, "a", x.a); }); return n ? Object.assign(z, { n }) : { t: null, i: null, a: null, n: 0 }; };
+    const spP = (k) => { const s = spOf(k); return s && s.reduce((o, [, p, v]) => ((o[p] += v), o), { i: 0, a: 0 }); };
+    const ad = { y: sum([yk], adOf), w: sum(wk, adOf) }, sp = { y: sum([yk], spP), w: sum(wk, spP) }, adPrev = sum(prevK, adOf), spPrev = sum(prevK, spP);
+    const part = (x) => (x.n && x.n < 7 ? ` <b>7 günün ${x.n} günü var.</b>` : "");
+    const chSum = SPEND_CH.map((c) => { let n = 0, v = 0; wk.forEach((k) => { const r = (spOf(k) || []).filter(([cc]) => cc === c); if (r.length) n++; r.forEach(([, , x]) => (v += x)); }); return { c, n, v }; });
+    const noCh = chSum.filter((x) => !x.n).map((x) => x.c);
+    // Özet cümlesi
+    const inc = (buyErr ? 0 : buy.w.t) + (ad.w.t || 0), known = !buyErr && ad.w.n === 7 && chSum.every((x) => x.n === 7);
+    const lines = [`Dün <b>${num(nw.y.t)}</b> yeni oyuncu geldi, <b>${num(ac.y.t)}</b> kişi oynadı.`];
+    if (rate(R.t) != null) lines.push(`Yeni gelen 100 kişiden <b>${Math.round(rate(R.t))}</b> kişi ertesi gün geri dönüyor ${statusWord(R.t[0], R.t[1], GATE_D1)}. Hedef ${GATE_D1[0]}.`);
+    if (sp.w.n) lines.push(`Son 7 günde reklama <b>${tl(sp.w.t)}</b> harcadık, oyun <b>${tl(inc)}</b> kazandırdı${ad.w.n ? "" : " (reklam geliri henüz yok)"}. Bir yeni oyuncu yaklaşık <b>${nw.w.t ? tl(sp.w.t / nw.w.t) : "–"}</b>'ye geliyor.`);
+    else lines.push(`Son 7 günde satın alma geliri <b>${tl(buy.w.t)}</b>. Reklam geliri ve harcaması gelince kâr/zarar da burada yazacak.`);
+    const lead = sp.w.n && known ? (inc >= sp.w.t ? `Son 7 günde ${tl(inc - sp.w.t)} artıdayız.` : `Son 7 günde ${tl(sp.w.t - inc)} ekside, reklam yatırımı dönmedi.`) : "Son 7 gün, tek bakışta";
+    $("ozSum").innerHTML = `<p class="lead">${lead}</p><ul>${lines.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    const gap = "Bu rakam oyundan gelmiyor, reklam hesabından her sabah okunacak. ";
+    $("ozCards").innerHTML = [
+      bigCard("Yeni oyuncu", nw, num, trend(nw.w.t, nPrev.t), "Oyunu ilk kez açan kişi. İndirip hiç açmayan burada yok, o yüzden mağazadaki indirme sayısı bundan büyüktür."),
+      bigCard("Oynayan", ac, (x) => num(Math.round(x)), trend(ac.w.t, aPrev.t), "O gün oyunu açan herkes, eski ve yeni. Yanındaki sütun günlük ortalama. Bu büyüyorsa oyun büyüyor.", ["Dün", "7 gün ortalaması"]),
+      bigCard("Ertesi gün dönen", { w: { t: rate(R.t), i: rate(R.i), a: rate(R.a) } }, (x) => "%" + Math.round(x), trend(rate(R.t), rate(Rp)), `Yeni gelenlerden ertesi gün yine oynayanlar (${num(R.t[1])} kişide ölçüldü). Oyunun sevilip sevilmediğini en iyi bu söyler. %${GATE_D1[0]} iyi, %${GATE_D1[1]} altı düşük.`, ["", "Son 7 gün"]),
+      bigCard("Satın alma geliri", buyErr ? { y: { t: null, i: null, a: null }, w: { t: null, i: null, a: null } } : buy, tl, trend(buy.w.t, bPrev.t), buyErr ? "Okunamadı: " + esc(errText(buyErr)) : `Oyunda gerçek parayla yapılan ${buyN} alım. Mağaza kesintisi (%15-30) düşülmedi. Test ve sahte alımlar sayılmadı.`),
+      bigCard("Reklam geliri", ad, tl, ad.w.n === 7 && adPrev.n === 7 ? trend(ad.w.t, adPrev.t) : "", (ad.w.n ? "Oyuncular oyunda reklam izledikçe Google'ın bize yazdığı para, tahmini. Kesin tutar ay sonunda belli olur." : gap) + part(ad.w)),
+      bigCard("Reklam harcaması", sp, tl, sp.w.n === 7 && spPrev.n === 7 ? trend(sp.w.t, spPrev.t, false) : "", (sp.w.n ? "Oyuncu getirmek için ödediğimiz para: " + chSum.filter((x) => x.n).map((x) => `${x.c === "Meta" ? "Instagram/Facebook" : x.c} ${tl(x.v)}${x.n < sp.w.n ? ` (${x.n} gün)` : ""}`).join(", ") + "." + (noCh.length ? ` <b>${noCh.map((c) => (c === "Meta" ? "Instagram/Facebook" : c)).join(" ve ")} harcaması eksik.</b>` : "") : gap) + part(sp.w)),
+    ].join("");
+    // Gün gün para: gelen (satın alma + reklam geliri) ve giden
+    if (sp.w.n || ad.w.n) {
+      const ks = [...wk].reverse(), cell = (v) => (v == null ? `<span class="muted">yok</span>` : tl(v));
+      $("ozMoney").innerHTML = `<h2>Gün gün para</h2><div class="sub">Son 7 gün. "yok": o günün rakamı henüz okunmadı, sıfır demek değil.</div><div class="scroll"><table class="mini"><thead><tr><th>Gün</th><th>Satın alma</th><th>Reklam geliri</th><th>Harcama</th></tr></thead><tbody>${ks.map((k) => { const a = adOf(k), s = spP(k); return `<tr><td>${esc(dayLbl(new Date(k + "T12:00").getTime()))}</td><td>${buyErr ? cell(null) : cell(buyDay.get(k) || 0)}</td><td>${cell(a && a.i + a.a)}</td><td>${cell(s && s.i + s.a)}</td></tr>`; }).join("")}</tbody></table></div>`;
+      $("ozMoney").hidden = false;
+    }
+    const upd = Math.max(0, ...[...daily.values()].map((o) => o.at)), dl = sum(wk, (k) => { const o = daily.get(k); return o && o.dl ? { i: Number(o.dl.i || 0), a: Number(o.dl.a || 0) } : null; });
+    $("ozSrc").innerHTML = `<h2>Rakamlar nereden geliyor</h2><ul class="take" style="padding-left:18px;margin:6px 0 0">
+      <li>Yeni oyuncu, oynayan, dönen, satın alma: oyunun kendisi, şu an. İşaretli hesaplar, test cihazları ve sahte alımlar sayılmaz.</li>
+      <li>Reklam geliri ve harcaması: ${upd ? `reklam hesapları, son okuma ${esc(when(upd))}.` : "henüz bağlı değil."}</li>
+      ${dl.n ? `<li>Mağaza indirmesi (7 gün): ${dl.i ? `iPhone ${num(dl.i)}, ` : ""}Android ${num(dl.a)}. Mağazalar bu sayıyı 2-3 gün geç verir.</li>` : ""}
+      <li>Dolar ${fxs.length ? "o günün kuruyla" : `yaklaşık ${FX_FALLBACK} TL'den`} çevrildi. "Son 7 gün" dün biten 7 tam gündür, bugün girmez.</li></ul>`;
+    $("ozSrc").hidden = false;
+  } catch (e) {
+    const denied = String(e && (e.code || e.message) || e).includes("permission");
+    $("ozSum").innerHTML = `<div class="err">${denied ? `Bu Google hesabının (${esc(myEmail())}) panelde okuma izni yok. Çıkış yapıp yönetici hesabınla gir.` : "Okunamadı: " + esc(errText(e))}</div>`;
+  }
+}
+
 // Bugün: düz cümleli özet + 4 sayı + son 14 günde gelenler (iPhone / Android) + yapılacaklar + son mesajlar
 async function openToday() {
   $("todaySum").innerHTML = `<div class="muted">Yükleniyor…</div>`;
   $("todayTiles").innerHTML = ""; $("newChart").innerHTML = ""; $("actChart").innerHTML = "";
   const now = Date.now();
   try {
-    const [recent, active] = await Promise.all([cards(Q(PL(), W("first", ">=", T(now - 40 * DAY)))), cards(Q(PL(), W("last", ">=", T(now - 7 * DAY)))), loadBans(), loadTestDevs()]);
-    const storeCh = (p) => STORE.includes(p.channel), r1 = clean(recent.filter(storeCh)), a7 = clean(active.filter(storeCh));
+    const sc = await storeCards(), r1 = sc.recent, a7 = sc.active.filter((p) => p.last >= now - 7 * DAY);
     const age = (p) => now - p.first;
     const new24 = r1.filter((p) => age(p) < DAY), prev24 = r1.filter((p) => age(p) >= DAY && age(p) < 2 * DAY);
     const new7 = r1.filter((p) => age(p) < 7 * DAY), prev7 = r1.filter((p) => age(p) >= 7 * DAY && age(p) < 14 * DAY);

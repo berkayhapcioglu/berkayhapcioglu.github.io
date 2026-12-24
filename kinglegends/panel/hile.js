@@ -40,8 +40,9 @@
 
   // ------------------------------------------------------------------ İşaret defteri
 
-  var ORDER = 'sjbf';
+  var ORDER = 'xsjbf';
   var NAMES = {
+    x: 'imkânsız sayı (oyunun verebileceğinden fazla Kor / Mitik / güç)',
     s: 'kayıt oyun dışında değişti',
     j: 'saat ileri alınmıştı (sunucu gördü)',
     b: 'saat geri alındı (bilgi)',
@@ -94,13 +95,13 @@
 
   /**
    * Kartın gücü: 'strong' (birden çok kanıt; işaretlemeyi düşünmeye değer), 'watch' (tek kanıt; yalnız izle), ''
-   * (listelenmez). strong: s ≥ 2, ya da s ≥ 1 ve j ≥ 1, ya da j ≥ 3. watch: s = 1 ya da j 1-2. b ve f hiç sayılmaz.
+   * (listelenmez). strong: x ≥ 1, s ≥ 2, ya da s ≥ 1 ve j ≥ 1, ya da j ≥ 3. watch: s = 1 ya da j 1-2. b ve f hiç sayılmaz.
    * a, b: parseMarks sonucu ya da ham metin (kart: cheat, cheatDev).
    */
   function strength(a, b) {
     var m = mergeMarks(a, b);
-    var s = m.s || 0, j = m.j || 0;
-    if (s >= 2 || (s >= 1 && j >= 1) || j >= 3) return 'strong';
+    var s = m.s || 0, j = m.j || 0, x = m.x || 0;
+    if (x >= 1 || s >= 2 || (s >= 1 && j >= 1) || j >= 3) return 'strong';
     if (s === 1 || j >= 1) return 'watch';
     return '';
   }
